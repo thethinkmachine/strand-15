@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use STRAND-15 or build on it, please cite it as below."
+type: software
+title: "STRAND-15: A Self-Modifying, Variable-Word-Size Computer Implemented as a Multitape Turing Machine"
+authors:
+  - given-names: Shreyan
+    family-names: Chaubey
+    alias: thethinkmachine
+repository-code: "https://github.com/thethinkmachine/strand-15"
+license: Apache-2.0
+date-released: 2026-12-26
