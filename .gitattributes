@@ -1,0 +1,4 @@
+machine/*.automasm linguist-generated=true
+* text=auto eol=lf
+*.gif binary
+*.png binary

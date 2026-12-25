@@ -1,0 +1,125 @@
+# STRAND-15: A Self-Modifying, Variable-Word-Size Computer Implemented as a Multitape Turing Machine
+
+*Computation, woven from first principles.*
+
+By [Shreyan Chaubey](https://github.com/thethinkmachine)
+
+A CPU built as a multi-tape Turing machine. It has registers, RAM, a stack, multiplication, input and output, and it is nothing but states, tapes and 2,044 transitions.
+
+![A walk through a 3D maze, drawn as text](docs/media/maze.gif)
+
+*Each of these 103 frames was drawn by the Turing machine, in about 6 million moves. The colours and the map were added.*
+
+- **A real instruction set.** 43 instructions, much like a MOS 6502's, with any word size.
+- **An assembler and a small C-like language**, with functions, recursion, arrays and pointers.
+- **It can write its own programs.** `programs/os.c` reads assembly as text, assembles it on the CPU and runs it.
+- **It is Turing complete**, without the usual "given enough memory": one of its tapes has no end.
+- **Tested against an emulator** with random programs. It has not been proved correct.
+
+## Try it
+
+It needs Python 3.10 or later, and nothing else. With a C compiler installed, the Turing machine runs much faster.
+
+```sh
+git clone https://github.com/thethinkmachine/strand-15
+cd strand-15
+pip install .
+
+strand15 run programs/sort.asm --input "9 3 7 1"
+strand15 run programs/maze3d.asm --input "3 3 3 3 1 1 1"      # 1 forward, 2 left, 3 right
+strand15 run programs/os.c --text --text-file programs/os-example.txt
+```
+
+`strand15 run` uses the emulator. Add `--machine` to run the Turing machine itself, move by move.
+
+## Write a program
+
+```asm
+; the sum of the input
+.width 16
+.var total
+next:   IN              ; the carry is set when there is no more
+        BCS done
+        ADD total
+        STA total
+        JMP next
+done:   LDA total
+        OUT
+```
+
+```c
+word factorial(word n) { if (n < 2) return 1; return n * factorial(n - 1); }
+void main() { out(factorial(in())); }
+```
+
+```sh
+strand15 run sum.asm --input "10 20 30" --machine
+strand15 run factorial.c --input 8 --machine
+```
+
+## The programs
+
+| | |
+| --- | --- |
+| `maze3d.asm` | a 3D maze to walk through |
+| `os.c` | reads, assembles and runs programs, one after another |
+| `universal.c` | simulates any two-symbol Turing machine whose rules fit in RAM, on a tape with no end |
+| `tour.c` | the language in one page: quicksort, recursion, pointers |
+| `sort.asm`, `primes.asm`, `hanoi.asm`, `rule110.asm` | the classics |
+
+## The machine
+
+[`machine/strand15.automasm`](machine/strand15.automasm) is the whole CPU as text. [AutomataStudio](https://github.com/thethinkmachine/AutomataStudio) 4 opens it, and its command line runs it:
+
+```sh
+automata test machine/strand15.automasm
+automata run machine/strand15.automasm "$(strand15 word programs/sort.asm --input '9 3 7')"
+```
+
+Long programs need `--max-steps`, which is 100,000 if it is left out.
+
+| | |
+| --- | --- |
+| Tapes | 15 |
+| States | 179, in 13 blocks |
+| Transitions | 2,044, deterministic |
+| Word size | any: the program says |
+
+The file is generated. The source is [`cpu/blocks/`](cpu/blocks), one module for each part of the CPU, and `strand15 image` writes it again.
+
+## History
+
+This started as a side effect. I was adding Turing machine support to [AutomataStudio](https://github.com/thethinkmachine/AutomataStudio) when a thought stopped me: if a Turing machine can compute anything, why not build a CPU out of one? So I began, with my trusty Claude Opus 5 (yes 5) working alongside me.
+
+My first CPU was a stored-program computer on a single tape. It worked, and it was painfully slow. It pushed AutomataStudio's simulator to its limits, which turned out to be a gift: chasing that slowness led me to optimise the execution engine, and the whole application became significantly faster.
+
+The CPU itself still spent its time walking up and down one tape. I realised that with several tapes side by side (in a multitape configuration), the heads would have far less distance to travel. I tried it, and it did run faster.
+
+That became MTM-5, and then MTM-8, which had 8 tapes, 19 opcodes, 614 states and 19,191 transitions. It was surprisingly capable: it could run simple programs with calculations, loops, jumps, and reads and writes to a tape. It was also so large that I could no longer comprehend it.
+
+A few months later came MTM-15. The newer Claude 5.6 helped me optimise the architecture down to what is here now: 179 states and 2,044 transitions, with about a ninth as many transitions as MTM-8. It has more tapes, 15 of them, and does far more with them: 43 instructions, any word size, RAM, a stack, multiplication, and programs that can write and run other programs. By then it had outgrown a version number for a name, so I now call it STRAND-15.
+
+I am thankful to Claude 5.6, the co-author of this iteration of the CPU.
+
+There is still room for improvement, and I probably won't stop until it can run Doom one day, lol.
+
+## Read more
+
+- [How it works](docs/design.md): the tapes, what keeps it small, and what it costs
+- [The instruction set](docs/instructions.md)
+- [The language](docs/language.md)
+
+## Work on it
+
+```sh
+pip install -e ".[dev]"
+pytest
+ruff check .
+strand15 fuzz --seconds 60        # random programs, on the machine and on the emulator
+```
+
+After a change to the machine, run `strand15 image`: a test fails if the file and the source disagree.
+
+## License
+
+Copyright 2026 Shreyan Chaubey. Released under the [Apache License 2.0](LICENSE): you may use, change and share it, but copies and derived works must keep the copyright and the credit in [NOTICE](NOTICE). To cite it, use [CITATION.cff](CITATION.cff).

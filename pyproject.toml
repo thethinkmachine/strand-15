@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "strand15"
+version = "8.0.0"
+description = "A Self-Modifying, Variable-Word-Size Computer Implemented as a Multitape Turing Machine"
+authors = [{ name = "Shreyan Chaubey" }]
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+film = ["pillow>=10"]
+
+[project.scripts]
+strand15 = "cpu.cli:main"
+
+[project.urls]
+Repository = "https://github.com/thethinkmachine/strand-15"
+
+[tool.setuptools]
+packages = ["cpu", "cpu.blocks"]
+package-data = { cpu = ["fastrun.c"] }
+
+[tool.ruff]
+line-length = 140
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E731", "B023", "B905"]
+
+[tool.ruff.lint.per-file-ignores]
+"cpu/image.py" = ["E501"]
+"cpu/blocks/*.py" = ["F403", "F405", "I001"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
