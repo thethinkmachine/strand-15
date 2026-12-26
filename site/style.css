@@ -53,14 +53,14 @@ figcaption p { max-width: none }
 
 /* the machine */
 .loom { background: var(--plum); color: #fff; --b: var(--marigold); --t: var(--plum) }
-.loom :focus-visible, .maze :focus-visible { outline-color: #fff }
+.loom :focus-visible, .tool :focus-visible { outline-color: #fff }
 .bench { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 32px }
 .write { display: flex; flex-direction: column; gap: 14px }
 .write p { margin: 0 }
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px }
 .bench label { font-weight: 500; font-size: 15px }
 .write > label { flex: 1; display: flex; flex-direction: column }
-select, #input, textarea { display: block; width: 100%; margin-top: 4px; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 4px; background: #3a2352; color: #fff; font-size: 16px; font-family: inherit }
+select, #input, .own input:not([type=range]), textarea { display: block; width: 100%; margin-top: 4px; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 4px; background: #3a2352; color: #fff; font-size: 16px; font-family: inherit }
 textarea { flex: 1; min-height: 380px; font: 13px/1.65 var(--mono); resize: vertical; tab-size: 8 }
 @media (pointer: coarse) { textarea { font-size: 16px } }
 #note, .small { font-size: 15px; color: #d9cbe6 }
@@ -86,16 +86,77 @@ dt { font-size: 14px; color: #d9cbe6 }
 .printed { margin-top: 20px }
 #output { background: var(--marigold); color: var(--plum); padding: 12px 14px; border-radius: 4px; height: 118px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere }
 
-/* the maze */
-.maze { background: var(--crimson); color: #fff; --b: #fff; --t: var(--crimson) }
+/* the arcade and the lab */
+[hidden] { display: none !important }
+.tool { background: var(--back); color: #fff; --b: #fff; --t: var(--back) }
+.maze { --back: var(--crimson); --deep: #8c0b20 }
+.lab { --back: var(--cobalt); --deep: #0f2f8f }
+.own { --back: var(--plum); --deep: #3a2352 }
+#games { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: 32px }
+.card { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; padding: 0 0 12px; border: 2px solid #ffffff70; border-radius: 4px; background: none; color: inherit; font: inherit; line-height: 1.35; text-align: left; cursor: pointer; overflow: hidden }
+.card canvas { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; image-rendering: pixelated; background: #131826; margin-bottom: 10px }
+.card b, .card span { display: block; padding-inline: 12px }
+.card b { font-size: 18px }
+.card span { font-size: 15px }
+.card:hover b { text-decoration: underline; text-underline-offset: 3px }
+.card[aria-pressed=true] { background: #fff; border-color: #fff; color: var(--crimson) }
 .game { display: grid; grid-template-columns: minmax(0, 720px) minmax(0, 1fr); gap: 32px; align-items: start }
-.game canvas { display: block; width: 100%; height: auto; background: #131826 }
+.screen { position: relative; display: grid; place-items: center; background: #131826 }
+.screen canvas { display: block; width: 100%; height: auto; image-rendering: pixelated }
+#aim { position: absolute; width: 24px; height: 24px; pointer-events: none; background: linear-gradient(#fff, #fff) center / 100% 3px no-repeat, linear-gradient(#fff, #fff) center / 3px 100% no-repeat; filter: drop-shadow(1px 1px 2px #000) }
+#progress { position: absolute; inset: auto 0 0; width: 100%; height: 8px; accent-color: var(--marigold) }
+.result { margin-top: 12px; font-size: 20px; font-weight: 700; line-height: 1.3; min-height: 2.6em; font-variant-numeric: tabular-nums }
 .side { display: flex; flex-direction: column; gap: 20px }
 .side p { margin: 0 }
-#map { max-width: 340px; background: none }
+#map { width: 100%; max-width: 220px }
 .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 340px }
-.pad .button { font-family: system-ui, sans-serif; font-size: 24px; min-height: 60px }
-#walked { font-size: 20px; font-weight: 700; line-height: 1.3; min-height: 2.6em; font-variant-numeric: tabular-nums }
+.pad .button { font-family: system-ui, sans-serif; font-size: 24px; min-height: 52px }
+.pad .button { touch-action: none; user-select: none }
+.pad .button:nth-child(4) { grid-column: 2 }
+.button[aria-pressed=true] { background: var(--b); color: var(--t) }
+.tool label { font-weight: 500; font-size: 15px }
+.tool select, .tool textarea, .tool .listing, .line input, .own input:not([type=range]) { background: var(--deep) }
+#walked { font-variant-numeric: tabular-nums }
+.tool > details { margin-top: 32px }
+summary { font-weight: 700; cursor: pointer; line-height: 44px }
+.listing { max-height: 460px; overflow: auto; padding: 14px 16px; border-radius: 4px }
+#lab-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 56px; margin-bottom: 40px }
+#lab-list .actions { gap: 8px }
+#lab-choose { display: none }
+#lab-terminal { width: 100%; min-height: 380px; max-height: 576px; padding: 20px 22px; overflow: auto; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere }
+.timeline, .line { display: flex; align-items: center; gap: 12px }
+.timeline { margin-top: 12px; font-variant-numeric: tabular-nums }
+.timeline input { flex: 1; height: 44px; accent-color: var(--marigold) }
+.line input { flex: 1; min-width: 0; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 4px; color: #fff; font: 16px var(--mono) }
+#lab-mission, #lab-notice { font-weight: 700 }
+#lab-notice:empty, #lab-keys:empty, #lab-caption:empty { display: none }
+#lab-sample { min-height: 96px }
+#lab-stats { font-variant-numeric: tabular-nums }
+#lab-challenge { margin-top: 4px }
+#lab-show { max-width: 220px; margin-bottom: 12px }
+#cabinet:fullscreen { background: var(--crimson); padding: 24px; overflow: auto; align-content: center; grid-template-columns: minmax(0, 110vh) minmax(300px, 1fr) }
+
+/* the compiler */
+.own .two { gap: 32px }
+.own .two + .two { margin-top: 32px }
+#own-source, #own-listing { height: 460px }
+#own-listing { max-height: none }
+#own-listing.wrap { white-space: pre-wrap; overflow-wrap: anywhere }
+#own-listing span { display: block; min-height: 1.65em; padding-inline: 16px; margin-inline: -16px; width: max-content; min-width: calc(100% + 32px) }
+#own-listing span[data-line] { cursor: pointer }
+#own-listing .on { background: var(--marigold); color: var(--plum) }
+#own-views [aria-pressed=true]:hover { text-decoration: none }
+#own-status, #own-stats { font-variant-numeric: tabular-nums; min-height: 1.55em }
+#own-status.wrong { font-weight: 700; color: var(--rose); overflow-wrap: anywhere }
+#own-screen { min-height: 240px }
+#own-screen canvas { width: auto; height: auto; max-width: 100%; max-height: 640px }
+#own-screen canvas.fill { width: 100%; object-fit: contain }
+#own-output { width: 100%; min-height: 240px; max-height: 480px; padding: 18px 20px; overflow: auto; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere }
+#own-output b { display: inline-block; margin: 0 6px 6px 0; padding: 2px 10px; border-radius: 4px; background: var(--deep); font-weight: 600 }
+.own .timeline, .own .result { margin-top: 0 }
+#own-caption:empty { display: none }
+.size { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
+#own-hint { font-size: 15px; color: #d9cbe6 }
 
 /* reading */
 .ideas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 40px; margin-bottom: 64px }
@@ -116,6 +177,7 @@ footer a { color: inherit }
 
 @media (max-width: 1000px) {
   .bench { grid-template-columns: minmax(0, 1fr) }
+  #games { grid-template-columns: repeat(4, minmax(0, 1fr)) }
   textarea { min-height: 240px }
   #set { columns: 2 }
 }
@@ -123,10 +185,15 @@ footer a { color: inherit }
   .heading, .two, .intro, .ideas, .game { grid-template-columns: minmax(0, 1fr) }
   .hero { min-height: 0 }
   #strands { min-height: 340px }
-  .side { display: grid; grid-template-columns: 1fr 1fr; gap: 16px }
-  .side #walked { grid-column: 1 / -1; min-height: 1.3em }
-  .side .pad { align-self: end }
-  .side p:last-child { display: none }
+  #games { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+  .card span { display: none }
+  .game { gap: 16px }
+  .result { min-height: 1.3em }
+  #map { max-width: 160px }
+  #lab-list { display: none }
+  #lab-choose { display: block }
+  #lab-terminal { min-height: 220px; max-height: 420px; padding: 14px }
+  .pad { max-width: none }
 }
 @media (max-width: 520px) {
   #set { columns: 1 }

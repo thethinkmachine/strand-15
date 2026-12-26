@@ -52,6 +52,92 @@ const RULES = (() => {
 const stateNumber = name => STRAND.states.findIndex(([state]) => state === name);
 const HALT = stateNumber("HALT"), FETCH = stateNumber("fetch"), READ = stateNumber("read");
 
+// After a move, the heads that stayed still see what the last rule left there. So the next rule only
+// depends on the last one and on the symbols that the heads that moved now read: look it up among all
+// 15 tapes the first time, and remember it. `after` is a tree: from the row of a rule, each head
+// that moved leads to another row, and `next` has the rule for the last row, plus 1.
+const PATHS = { after: new Uint16Array(1 << 21), next: new Uint16Array(1 << 14), rows: STRAND.rules.length };
+function branch(from) {                        // a new row, which cell `from` of `after` leads to
+  if (PATHS.rows === PATHS.next.length) throw Error("the machine takes more paths than expected");
+  return PATHS.after[from] = PATHS.rows++;
+}
+
+// Some rules only walk one head along a tape: they write nothing and stay in the same state, whatever
+// symbol comes next, until one that matters. For each such rule, walks[r] has the rule for every symbol
+// that goes on the same way, or -1. A step on a walk still reads a symbol, picks its rule and moves
+// one cell.
+const walks = [], walkTape = new Int8Array(RULES.to.length).fill(-1), walkMove = new Int8Array(RULES.to.length);
+{
+  const groups = new Map();
+  STRAND.rules.forEach((line, r) => {
+    const [from, to, read] = line.split(" "), j = RULES.first[r], t = RULES.tape[j];
+    if (from !== to || RULES.first[r + 1] !== j + 1 || !RULES.move[j]) return;
+    if (RULES.write[j] !== RULES.codes[read[t]] || +from === FETCH || +from === READ) return;
+    const key = [from, t, RULES.move[j], read.slice(0, t), read.slice(t + 1)].join(" ");
+    if (!groups.has(key)) groups.set(key, new Int32Array(128).fill(-1));
+    walks[r] = groups.get(key);
+    walks[r][RULES.codes[read[t]]] = r;
+    walkTape[r] = t;
+    walkMove[r] = RULES.move[j];
+  });
+}
+
+// Compile two frequently visited pairs of memory states. Specialization
+// is enabled only if the rules below exist with these exact effects.
+// Each iteration still executes one transition; no run lengths or jumps.
+function seekTable(scanName, countName, dir, carryBit, stopBit) {
+  const scan = stateNumber(scanName), count = stateNumber(countName);
+  if (scan < 0 || count < 0) return null;
+  const rows = STRAND.rules.map(line => line.split(" "));
+  const R = TAPE.RAM, S = TAPE.SCRATCH;
+  const fixed = text => [...text].filter((_, t) => t !== R && t !== S).join("");
+  let context;
+  for (const [from, , read] of rows) {
+    if (+from !== scan && +from !== count) continue;
+    context ??= fixed(read);
+    if (fixed(read) !== context) return null;
+  }
+  const step = dir > 0 ? "R" : "L";
+  function find(from, next, ram, scratch, dr, ds, value = scratch) {
+    return rows.findIndex(([src, dst, read, write, move]) =>
+      +src === from && +dst === next && read[R] === ram && read[S] === scratch &&
+      write[R] === ram && write[S] === value && move[R] === dr && move[S] === ds &&
+      fixed(write) === context && !/[LR]/.test(fixed(move)));
+  }
+  const rules = {
+    zero: find(scan, scan, "0", "(", step, "."),
+    one: find(scan, scan, "1", "(", step, "."),
+    separator: find(scan, count, ",", "(", ".", "R"),
+    rewindZero: find(scan, scan, "0", carryBit, step, "L"),
+    rewindOne: find(scan, scan, "1", carryBit, step, "L"),
+    rewindComma: find(scan, scan, ",", carryBit, ".", "L"),
+    rewindBlank: dir > 0 ? find(scan, scan, "_", carryBit, ".", "L") : null,
+    flip: find(count, count, ",", stopBit, ".", "R", carryBit),
+    finish: find(count, scan, ",", carryBit, step, "L", stopBit),
+  };
+  if (Object.values(rules).some(r => r < 0)) return null;
+  return { scan, count, dir, carry: RULES.codes[carryBit], stop: RULES.codes[stopBit], ...rules };
+}
+const seeks = [];
+for (const table of [seekTable("step ahead", "ahead", 1, "1", "0"),
+                     seekTable("step back", "count up to 0", -1, "0", "1")]) {
+  if (table) seeks[table.scan] = seeks[table.count] = table;
+}
+
+// Nearly every rule changes one tape or two. Those are all written as two changes, the second one on
+// a spare tape if need be, so that the loop below does the same thing for each. PAIRS has them,
+// each packed as tape + 16*(move + 1) + 64*symbol.
+const PAIRS = new Int32Array(2 * RULES.to.length).fill(-1);
+RULES.to.forEach((_, r) => {
+  const pack = j => j < RULES.first[r + 1] ? RULES.tape[j] + 16 * (RULES.move[j] + 1) + 64 * RULES.write[j] : 15 + 16;
+  const j = RULES.first[r];
+  if (RULES.first[r + 1] - j <= 2) { PAIRS[2 * r] = pack(j); PAIRS[2 * r + 1] = pack(j + 1); }
+});
+
+// Optional per-frame totals count the source state of each transition.
+const UNITS = [...new Set(STRAND.states.map(([, unit]) => unit))];
+const UNIT = Uint8Array.from(STRAND.states, ([, unit]) => UNITS.indexOf(unit));
+
 class Machine {
   // With `waits`, an empty input tape makes the run pause until feed() is called, as if someone
   // were still writing on the tape. Without it, the program finds that there is no more input.
@@ -64,43 +150,145 @@ class Machine {
       if (!(s in RULES.codes)) throw Error(`the machine has no symbol ${s}`);
       this.tape[0][i] = RULES.codes[s];
     });
-    this.head = new Int32Array(RULES.tapes);
+    this.tape.push(new Uint8Array(1));         // a spare one, for rules that change a single tape
+    this.head = new Int32Array(RULES.tapes + 1);
     this.state = STRAND.start;
     this.steps = 0;
     this.instructions = 0;
     this.status = "ready";                     // ready, waiting, halted or stuck
     this.last = -1;                            // the last rule used
-    this.rehash();
   }
 
-  rehash() {
-    this.a = this.b = 0;
-    for (let t = 0; t < RULES.tapes; t++) {
+  // The rule for what all 15 heads read now, or -1
+  rule(state = this.state) {
+    const { tapes, symA, symB, stateA, stateB, mask, keyA, keyB, slot } = RULES;
+    let a = stateA[state], b = stateB[state];
+    for (let t = 0; t < tapes; t++) {
       const at = t * 128 + this.tape[t][this.head[t]];
-      this.a ^= RULES.symA[at];
-      this.b ^= RULES.symB[at];
+      a ^= symA[at];
+      b ^= symB[at];
     }
+    let i = a & mask;
+    while (slot[i] >= 0 && (keyA[i] !== a || keyB[i] !== b)) i = i + 1 & mask;
+    return slot[i];
   }
 
   // Make up to `max` moves, or stop on arriving in the state `until`.
-  run(max, until = -1) {
-    const { symA, symB, stateA, stateB, mask, keyA, keyB, slot, to, first, tape: which, write, move } = RULES;
-    const { tape, head } = this, input = this.waits ? READ : -1;
-    let { a, b, state, last } = this, left = max, status = "ready";
+  run(max, until = -1, costs = null) {
+    const { to, first, tape: which, write, move } = RULES;
+    const { after, next } = PATHS, { tape, head } = this, input = this.waits ? READ : -1;
+    let { state, last, instructions } = this, left = max, status = "ready", r;
     if (this.status === "halted" || this.status === "stuck") return;
+    if (state !== HALT) r = this.rule();
     while (left > 0) {
       if (state === HALT) { status = "halted"; break; }
       if (state === input && tape[TAPE.INPUT][head[TAPE.INPUT]] === 0) { status = "waiting"; break; }
-      const ka = a ^ stateA[state], kb = b ^ stateB[state];
-      let i = ka & mask, r;
-      while ((r = slot[i]) >= 0 && (keyA[i] !== ka || keyB[i] !== kb)) i = i + 1 & mask;
       if (r < 0) { status = "stuck"; break; }
-      if (state === FETCH) this.instructions++;
+      const q = seeks[state];
+      if (q && until === -1 && (!costs || UNIT[q.scan] === UNIT[q.count])) {
+        const ram = tape[TAPE.RAM], scratch = tape[TAPE.SCRATCH];
+        let x = head[TAPE.RAM], y = head[TAPE.SCRATCH];
+        const oldR = ram[x], oldS = scratch[y], before = left;
+        const { scan, count, dir, carry, stop, zero, one } = q;
+        const c0 = RULES.codes["0"], c1 = RULES.codes["1"], end = RULES.codes[LEFTEND], comma = RULES.codes[","];
+        while (left > 0 && x > 0 && x < ram.length - 1 && y < scratch.length - 1) {
+          const s = scratch[y];
+          if (state === scan && s === end) {
+            // Both bit rules preserve the cell and state. Read each symbol,
+            // select its rule and move one cell, even on long runs of zeroes.
+            const boundary = dir > 0 ? ram.length - 1 : 0;
+            while (left > 0 && x !== boundary) {
+              const bit = ram[x];
+              if (bit === c0) last = zero;
+              else if (bit === c1) last = one;
+              else break;
+              x += dir;
+              left--;
+            }
+            if (!left || ram[x] !== comma || x === boundary) break;
+            last = q.separator;
+            state = count;
+            y++;
+          } else if (state === scan && s === carry && y > 0) {
+            if (ram[x] === c0) { last = q.rewindZero; x += dir; }
+            else if (ram[x] === c1) { last = q.rewindOne; x += dir; }
+            else if (ram[x] === comma) last = q.rewindComma;
+            else if (ram[x] === 0 && q.rewindBlank !== null) last = q.rewindBlank;
+            else break;
+            y--;
+          } else if (state === count && ram[x] === comma) {
+            if (s === stop) {
+              last = q.flip;
+              scratch[y++] = carry;
+            } else if (s === carry && y > 0) {
+              last = q.finish;
+              scratch[y--] = stop;
+              x += dir;
+              state = scan;
+            } else break;
+          } else break;
+          left--;
+        }
+        if (before !== left) {
+          if (costs) costs[UNIT[q.scan]] += before - left;
+          head[TAPE.RAM] = x;
+          head[TAPE.SCRATCH] = y;
+          r = this.rule(state);
+          continue;
+        }
+      }
+      const t = walkTape[r];
+      if (t >= 0 && state !== until) {
+        const cells = tape[t], same = walks[r], step = walkMove[r], before = left;
+        const boundary = step > 0 ? cells.length - 1 : 0;
+        let h = head[t], go = r;
+        while (go >= 0 && left > 1 && h !== boundary) {
+          last = r = go;
+          h += step;
+          left--;
+          go = same[cells[h]];
+        }
+        if (before !== left) {
+          if (costs) costs[UNIT[state]] += before - left;
+          head[t] = h;
+          let row = after[(r << 7) + cells[h]] || branch((r << 7) + cells[h]);
+          r = next[row] - 1;
+          if (r < 0 && (r = this.rule(state)) >= 0) next[row] = r + 1;
+          continue;
+        }
+      }
+      if (costs) costs[UNIT[state]]++;
+      if (state === FETCH) instructions++;
+      const one = PAIRS[2 * r];
+      if (one >= 0) {
+        const two = PAIRS[2 * r + 1], t = one & 15, u = two & 15;
+        const cells = tape[t], others = tape[u];
+        let h = head[t], i = head[u];
+        cells[h] = one >> 6;
+        others[i] = two >> 6;
+        h += (one >> 4 & 3) - 1;
+        i += (two >> 4 & 3) - 1;
+        if (h < cells.length && i < others.length) {
+          head[t] = h;
+          head[u] = i;
+          let at = (r << 7) + cells[h];
+          at = ((after[at] || branch(at)) << 7) + others[i];
+          const row = after[at] || branch(at);
+          last = r;
+          state = to[r];
+          r = next[row] - 1;
+          if (r < 0 && state !== HALT && (r = this.rule(state)) >= 0) next[row] = r + 1;
+          left--;
+          if (state === until) break;
+          continue;
+        }
+      }
+      let row = r;
       for (let j = first[r], end = first[r + 1]; j < end; j++) {
-        const t = which[j], row = t << 7;
+        const t = which[j];
         let cells = tape[t], h = head[t];
-        const old = cells[h];
         cells[h] = write[j];
+        if (move[j] === 0) continue;
         h += move[j];
         if (h >= cells.length) {
           cells = new Uint8Array(cells.length * 2);
@@ -108,18 +296,19 @@ class Machine {
           tape[t] = cells;
         }
         head[t] = h;
-        const now = cells[h];
-        a ^= symA[row + old] ^ symA[row + now];
-        b ^= symB[row + old] ^ symB[row + now];
+        const at = (row << 7) + cells[h];
+        row = after[at] || branch(at);
       }
       last = r;
       state = to[r];
+      r = next[row] - 1;
+      if (r < 0 && state !== HALT && (r = this.rule(state)) >= 0) next[row] = r + 1;
       left--;
       if (state === until) break;
     }
     if (state === HALT) status = "halted";
     this.steps += max - left;
-    Object.assign(this, { a, b, state, last, status });
+    Object.assign(this, { state, last, status, instructions });
   }
 
   feed(n) {
@@ -131,7 +320,6 @@ class Machine {
     }
     for (const s of word) this.tape[TAPE.INPUT][at++] = RULES.codes[s];
     this.status = "ready";
-    this.rehash();
   }
 
   // The symbols of a tape from `from` up to `to`, blanks included
