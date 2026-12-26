@@ -1,0 +1,60 @@
+[hidden] { display: none !important }
+.hero { min-height: auto; padding-bottom: 28px }
+.pick, .strip { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap }
+.pick { margin-top: 14px }
+.maze { padding-block: clamp(24px, 3vw, 44px) }
+.cabinet { display: grid; grid-template-columns: 1.35fr 1fr; gap: clamp(24px, 4vw, 56px); align-items: start }
+.panel { display: grid; gap: 14px }
+.panel a { color: white }
+#map { width: min(100%, 184px); aspect-ratio: 1 }
+#screen { position: relative; background: #131826; line-height: 0 }
+#view { width: 100%; height: auto; image-rendering: pixelated; touch-action: manipulation }
+#aim, #loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); pointer-events: none }
+#aim { width: 24px; height: 24px; background: linear-gradient(white,white) center/100% 3px no-repeat,linear-gradient(white,white) center/3px 100% no-repeat; filter: drop-shadow(1px 1px 2px black) }
+#loading { font: 600 14px var(--mono); width: max-content; max-width: 95%; background: var(--plum); padding: 12px }
+.display .strip { margin-top: 12px }
+#result { flex: 1; font-weight: 700 }
+#explanation { font-size: 15px; max-width: 51ch }
+#keys { gap: 7px }
+#keys button { padding-inline: 13px }
+#keys button[aria-pressed=true] { background: var(--marigold); color: var(--plum); border-color: var(--marigold) }
+#keys button:active { transform: translateY(2px) }
+#options { display: flex; gap: 12px; align-items: end; flex-wrap: wrap }
+#options label { font-size: 14px }
+.readout { background: var(--plum); padding: 14px 18px; border-radius: 4px }
+.readout dl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; font-variant-numeric: tabular-nums }
+.readout dd { font-weight: bold }
+#phase { color: var(--marigold); font-weight: 700 }
+progress { width: 100%; height: 7px; accent-color: var(--marigold); display: block; margin: 7px 0 }
+#source { background: #3a2352; padding: 16px; margin-top: 12px; height: 455px; overflow: auto }
+#details, #tapes, #state { margin-block: 12px }
+#state { font: 13px/1.8 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere }
+table { width: 100%; text-align: right; border-collapse: collapse; font-variant-numeric: tabular-nums; white-space: nowrap }
+th, td { border-bottom: 1px solid var(--pink); padding: 10px 16px }
+th:first-child, td:first-child { text-align: left; padding-left: 0 }
+.note { margin-top: 16px; font-size: 15px }
+#play:fullscreen { overflow: auto }
+#play:fullscreen .cabinet { min-height: 100%; align-items: center }
+@media (max-width: 900px) {
+  .cabinet { grid-template-columns: 1fr 1fr }
+  .panel { gap: 10px }
+  .display { position: sticky; top: 14px }
+  .button, #keys button { padding-inline: 10px }
+}
+@media (max-width: 720px) {
+  .hero { padding-bottom: 18px }
+  .pick { margin-top: 0 }
+  .pick .actions { gap: 6px }
+  .pick .button { padding-inline: 7px; font-size: 14px }
+  .cabinet { grid-template-columns: 1fr; gap: 14px }
+  .display { position: static }
+  #map { width: 115px }
+  #keys { grid-row: 3 }
+  .display .strip { margin-top: 6px }
+  .panel { font-size: 16px }
+  .maze { padding-block: 18px }
+}
+#options span { width: 100%; font-size: 14px }
+summary { color: var(--marigold); cursor: pointer }
+#units > div { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 10px; font-size: 14px; margin-block: 4px }
+#units span:last-child { text-align: right; font-variant-numeric: tabular-nums }

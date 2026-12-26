@@ -62,6 +62,9 @@ strand15 run factorial.c --input 8 --machine
 | | |
 | --- | --- |
 | `maze3d.asm` | a 3D maze to walk through |
+| `sunrift.c` | fly, mine and build on a 3D island |
+| `snake.c` | steer the snake, eat fruit and avoid its tail |
+| `life.c` | edit a colony and advance Conway’s Game of Life |
 | `os.c` | reads, assembles and runs programs, one after another |
 | `universal.c` | simulates any two-symbol Turing machine whose rules fit in RAM, on a tape with no end |
 | `tour.c` | the language in one page: quicksort, recursion, pointers |
@@ -122,7 +125,9 @@ After a change to the machine, run `strand15 image`: a test fails if the file an
 
 ## The website
 
-[`site/`](site) is a static page that runs the machine in the browser: open `site/index.html`. Its rules and programs are in `site/data.js`, which `python scripts/build_site.py` writes. Run it after a change to the machine or the programs: a test fails if they disagree.
+Open `site/index.html` for the interactive machine or `site/arcade.html` for [the arcade](docs/arcade.md). Both pages run locally without a server. Choose the 15-tape machine to watch transitions or Fast CPU to run instructions directly. Both engines use the same assembled program.
+
+After changing the machine or programs, run `python scripts/build_site.py` with the project installed. It writes `site/data.js` and `site/arcade-data.js`. Tests check both files. With Node installed, `node scripts/check_arcade.cjs` compares both engines on all four games.
 
 ## License
 

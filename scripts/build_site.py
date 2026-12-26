@@ -45,5 +45,14 @@ def text():
     return "// Written by scripts/build_site.py. Do not edit.\nconst STRAND = " + json.dumps(data, indent=0) + ";\n"
 
 
+def arcade_text():
+    games = {}
+    for name in ("snake.c", "life.c", "sunrift.c"):
+        source = (ROOT / "programs" / name).read_text(encoding="utf-8")
+        games[name] = {"source": source, "assembly": compile_source(source)}
+    return "// Written by scripts/build_site.py. Do not edit.\nconst ARCADE = " + json.dumps(games, indent=2) + ";\n"
+
+
 if __name__ == "__main__":
+    (ROOT / "site" / "arcade-data.js").write_text(arcade_text(), encoding="utf-8", newline="\n")
     (ROOT / "site" / "data.js").write_text(text(), encoding="utf-8", newline="\n")
