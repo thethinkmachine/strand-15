@@ -15,13 +15,25 @@
     "group": "Worlds",
     "title": "Falling sand",
     "mission": "Build a dam, then switch on the water.",
-    "guide": "A and D move the nozzle. Use 1 for sand, 2 for water, 3 for stone and 0 to close it. A dot advances one tick.",
+    "guide": "A and D move the nozzle. Use 1 for sand, 2 for water, 3 for stone and 0 to close it. Stone drops straight down and stacks. A dot advances one tick.",
     "sample": "aaaaaa.....ddddddddddddd.......2......",
-    "alt": "3aaaadddddddd2..........",
+    "alt": "3......0aa2...................",
     "kind": "text",
     "keys": "ad1230.",
     "live": true,
     "challenge": "Pour water onto a ledge, then drop sand on top. Watch the two materials trade places as the heavier grains sink."
+  },
+  "life": {
+    "group": "Worlds",
+    "title": "Conway’s Life",
+    "mission": "Draw a colony that never dies out.",
+    "guide": "Tap or drag to toggle cells, then press Play. Three neighbours bring a cell to life, and two or three keep it alive. New cells are pale, and cells that just died leave a shadow.",
+    "sample": "0",
+    "alt": "2 6 6 6 6",
+    "kind": "numbers",
+    "keys": "0612345",
+    "live": true,
+    "challenge": "Clear the board and draw five cells: two side by side on top, two below that start one column further left, and one under the right of those. How many generations before it settles?"
   },
   "ecosystem": {
     "group": "Worlds",
@@ -34,42 +46,6 @@
     "keys": "",
     "live": false,
     "challenge": "On day 50, seed 91 has only two foxes left. Can you find a seed with more foxes and at least 25 hares?"
-  },
-  "race": {
-    "group": "Games",
-    "title": "Drift Circuit",
-    "mission": "Clear 96 segments in under 50 turns without a scratch.",
-    "guide": "A and D steer. W and S change speed. A dot coasts. Keep all three characters of your car between the rails. A crash costs one hull point.",
-    "sample": "",
-    "alt": "wddd....aaaa...",
-    "kind": "text",
-    "keys": "awds.",
-    "live": true,
-    "challenge": "Look two rows ahead before accelerating. A perfect run takes 26 turns. Replay your last attempt to spot the first bad line."
-  },
-  "rogue": {
-    "group": "Games",
-    "title": "Lantern Deep",
-    "mission": "Bring back the gold from three floors below.",
-    "guide": "WASD moves or attacks a goblin. Find potions (!), gold ($) and stairs (>). Each move gives the goblins a turn.",
-    "sample": "",
-    "alt": "dddddssdd",
-    "kind": "text",
-    "keys": "wasd",
-    "live": true,
-    "challenge": "The stairs are in the southeast corner. A goblin drops gold when you attack it. Let it come to you instead of stepping into its reach."
-  },
-  "chess": {
-    "group": "Games",
-    "title": "Pocket chess",
-    "mission": "Challenge the machine or play both sides.",
-    "guide": "Enter moves like e2e4. Type ? for the computer. Castle with e1g1 or e1c1. Promote with e7e8q. The alternate game demonstrates a two-move mate.",
-    "sample": "e2e4 ?",
-    "alt": "f2f3 e7e5 g2g4 d8h4",
-    "kind": "text",
-    "keys": "",
-    "live": true,
-    "challenge": "Replay the alternate game one move at a time. Which two white pawns opened the diagonal to the king? Change the first move and try the same attack."
   },
   "neural": {
     "group": "Learning & language",
@@ -219,13 +195,13 @@
     "group": "Machines that write code",
     "title": "Loom compiler",
     "mission": "A compiler that can compile itself.",
-    "guide": "Edit a Loom program, compile it and run its assembly. Try Self-host to feed the compiler its own source. #5; pushes five, :x stores x and braces loop until zero.",
+    "guide": "Edit a Loom program, compile it and run its assembly. Compile the compiler feeds it its own source. #5; pushes five, :x stores x and braces loop until zero.",
     "sample": "@M #5; :x { \"GO \" x #1;- :x x } \"LIFT OFF|\" $",
     "alt": "@P \"HELLO, STRAND!|\" ; @M P P $",
     "kind": "text",
     "keys": "",
     "live": false,
-    "challenge": "Change #5; to #9; and run the new assembly. Then try Self-host and compare the emitted compiler with Show assembly."
+    "challenge": "Change #5; to #9; and run the new assembly. Then compile the compiler, and compare its raw output with its assembly."
   },
   "discover": {
     "group": "Machines that write code",

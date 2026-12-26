@@ -18,7 +18,7 @@ A CPU built as a multi-tape Turing machine. It has registers, RAM, a stack, mult
 
 ## Try it
 
-Open [the program lab](docs/lab.md) for 21 experiments, including a chess opponent, a learning maze, a tape filesystem and a compiler that compiles itself. Open `site/lab.html` in your browser to run them locally. Each has two examples and a choice of CPU or full Turing machine execution.
+[The website](https://thethinkmachine.github.io/strand-15/) runs the machine in your browser, with eleven games, from 3D flights to chess, and [a lab](docs/lab.md) of 19 programs, including a learning maze, a tape filesystem and a compiler that compiles itself. You can also [write your own program there](https://thethinkmachine.github.io/strand-15/#write), watch it compile, and turn machine code back into C.
 
 It needs Python 3.10 or later, and nothing else. With a C compiler installed, the Turing machine runs much faster.
 
@@ -65,8 +65,16 @@ strand15 run factorial.c --input 8 --machine
 | --- | --- |
 | `maze3d.asm` | a 3D maze to walk through |
 | `sunrift.c` | fly, mine and build on a 3D island |
-| `snake.c` | steer the snake, eat fruit and avoid its tail |
-| `life.c` | edit a colony and advance Conway’s Game of Life |
+| `canyon.c` | fly a glider through a 3D canyon |
+| `trench.c` | shoot turrets along a trench in space |
+| `rally.c` | race a car against the clock at night |
+| `tunnel.c` | spin round a tunnel to get through its gates |
+| `marble.c` | roll and jump a marble over floating tiles |
+| `maze.c` | find the gems and the exit in random 3D mazes |
+| `snake.c` | steer the snake, eat fruit and avoid its tail and the rocks |
+| `race.c` | hold the bends of a race track, one turn per key |
+| `rogue.c` | three floors of goblins, potions and gold |
+| `chess.c` | play chess against the machine or a friend |
 | `os.c` | reads, assembles and runs programs, one after another |
 | `universal.c` | simulates any two-symbol Turing machine whose rules fit in RAM, on a tape with no end |
 | `tour.c` | the language in one page: quicksort, recursion, pointers |
@@ -127,9 +135,9 @@ After a change to the machine, run `strand15 image`: a test fails if the file an
 
 ## The website
 
-Open `site/index.html` for the interactive machine or `site/arcade.html` for [the arcade](docs/arcade.md). Both pages run locally without a server. Choose the 15-tape machine to watch transitions or Fast CPU to run instructions directly. Both engines use the same assembled program.
+[`site/`](site) is one static page that runs the machine in the browser, with [an arcade](docs/arcade.md) of eleven games and [a lab](docs/lab.md) of 19 programs. Open `site/index.html`: it needs no server, except for the compiler (`python -m http.server --directory site`), which runs the Python in `cpu/` with Pyodide and downloads that on first use. The games and programs run on the 15-tape machine, or on Fast CPU, which runs the instructions directly. Both engines use the same assembled program.
 
-After changing the machine or programs, run `python scripts/build_site.py` with the project installed. It writes `site/data.js` and `site/arcade-data.js`. Tests check both files. With Node installed, `node scripts/check_arcade.cjs` compares both engines on all four games.
+After changing the machine or programs, run `python scripts/build_site.py` with the project installed. It writes `site/data.js`, `site/arcade-data.js` and `site/lab-data.js`. Tests check all three. With Node installed, `node scripts/check_arcade.cjs` compares both engines on all eleven games.
 
 ## AI Disclosure
 

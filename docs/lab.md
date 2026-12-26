@@ -1,6 +1,6 @@
 # STRAND-15 program lab
 
-Open [site/lab.html](../site/lab.html) in a browser. Pick a program or press **surprise me**. Each starts with a working example. **Swap example** loads another, **Bonus challenge** gives you something to try, and **Run** starts a fresh machine. In a live session use the buttons, keyboard or command line to continue. The slider reviews previous frames. New input always continues from the latest machine state.
+The lab is a section of [the website](../site/index.html), and `#life`, `#kernel` and the other names link straight to a program. Each starts with a working example. **Other example** loads another, **Challenge** gives you something to try, and **Run** starts a fresh machine. In a live session use the buttons, keyboard or command line to continue. The slider reviews previous frames. New input always continues from the latest machine state.
 
 Try **Falling sand** first. Press **Pour**, change to **Water**, then drop sand into the pool. For a shorter tape experiment, start with **The world's most expensive addition** and watch the carry bits when you swap 2 + 2 for 255 + 1.
 
@@ -8,12 +8,11 @@ Try **Falling sand** first. Press **Pour**, change to **Water**, then drop sand 
 
 The browser assembles the same STRAND-15 instructions for both engines. **Fast CPU** is the default JavaScript instruction emulator. **15-tape machine** runs the machine's transition table, one transition at a time. You can pause long runs. Switching engines restarts the program with the current input.
 
-The programs compute the game state, pixels, decisions, proofs, compiler output and file contents. The browser translates controls into input words, decodes output and draws the symbols in colour. **Show raw output** reveals the characters behind the board or picture. A form feed separates frames. The browser keeps a replay buffer and limits sessions to about 80 million instructions or eight million encoded output symbols. The machine's abstract tape can grow indefinitely, subject to host resources.
+The programs compute the game state, pixels, decisions, proofs, compiler output and file contents. The browser translates controls into input words, decodes output and draws the symbols in colour. **Raw output**, under **Read the program**, reveals the characters behind the board or picture. A form feed separates frames. The browser keeps a replay buffer and stops an answer after about 80 million instructions or eight million encoded output symbols. The machine's abstract tape can grow indefinitely, subject to host resources.
 
 ## A field guide
 
-- **Mandelbrot explorer** calculates 64 × 32 samples using 32-bit arithmetic with 12 fractional bits, up to 48 iterations each. Pan with WASD and zoom with Z and X. **Falling sand** uses a 32 × 12 grid with water displacement. **Hare & fox** simulates food, reproduction and starvation over up to 200 days. Try seed 91 for 50 days.
-- **Drift Circuit** advances a turn per key. Look ahead before accelerating. **Lantern Deep** has three floors, pursuing goblins, potions and gold. **Pocket chess** accepts clicks or moves such as `e2e4`. Use `?` for a one-ply computer move. It handles check, mate, stalemate, castling, en passant, promotion and an automatic fifty-move draw. Repetition and insufficient material are not adjudicated.
+- **Mandelbrot explorer** calculates 64 × 32 samples using 32-bit arithmetic with 12 fractional bits, up to 48 iterations each. Pan with WASD and zoom with Z and X. **Falling sand** uses a 32 × 12 grid with water displacement. Stone falls straight down and stacks, so a column of it dams the water. **Conway’s Life** has 32 × 24 cells and edges that wrap around. Tap or drag to toggle cells, or add a glider, pulsar or spaceship. Each row is one 32-bit word, and a step adds up the neighbours of 32 cells at once with AND, OR and XOR. **Hare & fox** simulates food, reproduction and starvation over up to 200 days. Try seed 91 for 50 days.
 - **Learning XOR** trains three threshold neurons from zero weights, with explicit OR and NAND targets for the two hidden units. **The learning maze** uses tabular Q-learning with a learning rate of 1 and discount of 7/8. Compare four episodes with 90 on seed 42, then replay the greedy route.
 - **The mechanical poet** samples continuations of character pairs from up to 1,024 characters. **ELIZA** is an original rule-based conversation program. Try a line beginning with `I want` and watch the pronouns change.
 - **Polynomial workshop** adds, subtracts, multiplies, differentiates and evaluates. Enter each degree followed by coefficients in ascending order, then the evaluation point. Signed results wrap at 16 bits. **SAT solver** uses unit propagation and backtracking for up to 15 variables and 128 clauses. **Theorem prover** uses signed tableaux to prove a propositional formula or exhibit a counterexample. **The world's most expensive addition** sends two bytes through eight full adders built from 72 simulated NAND gates.
@@ -44,14 +43,14 @@ Digits set the current word. Use `+` and `-` for arithmetic, `<` and `>` to move
 
 ## Teach Loom to compile itself
 
-**Loom** is a 16-bit postfix language. Its [compiler](../programs/lab/loom.loom) is written in Loom. The [bootstrap script](../scripts/bootstrap_loom.py) makes the first assembly image. **Self-host** runs that compiler on its own source and compares the resulting assembly byte for byte. The regression test also assembles the resulting compiler and runs it again. The assembler is a host tool.
+**Loom** is a 16-bit postfix language. Its [compiler](../programs/lab/loom.loom) is written in Loom. The [bootstrap script](../scripts/bootstrap_loom.py) makes the first assembly image. **Compile the compiler** runs that compiler on its own source and compares the resulting assembly byte for byte. The regression test also assembles the resulting compiler and runs it again. The assembler is a host tool.
 
 ```text
 @P "GO " ;
 @M #5; :x { P x #1;- :x x } "LIFT OFF|" $
 ```
 
-Choose **Compile**, then **Run assembly**. Change the count or define a new procedure.
+Choose **Compile**, then **Run the assembly**. Change the count or define a new procedure.
 
 - `@M` defines the entry point. Uppercase letters call procedures, `;` returns and `$` halts. Balance the stack in procedures because return addresses use the same stack.
 - `#5;` pushes a number. Lowercase letters load globals and `:x` stores into x. Arithmetic uses `+`, `-`, `*`, bitwise `&` and a one-bit logical right shift `>`.
@@ -75,21 +74,19 @@ The first Node check executes both examples of each program on Fast CPU. The sec
 | Program | Instructions | TM transitions |
 | --- | ---: | ---: |
 | [Mandelbrot explorer](../programs/lab/mandel.c) | 2,928,578 | 693,991,648 |
-| [Falling sand](../programs/lab/sand.c) | 641,934 | 790,661,542 |
+| [Falling sand](../programs/lab/sand.c) | 643,895 | 792,673,384 |
+| [Conway’s Life](../programs/lab/life.c) | 24,813 | 5,832,573 |
 | [Hare & fox](../programs/lab/ecosystem.c) | 2,130,405 | 1,451,411,775 |
-| [Drift Circuit](../programs/lab/race.c) | 91,320 | 13,488,190 |
-| [Lantern Deep](../programs/lab/rogue.c) | 170,058 | 30,805,161 |
-| [Pocket chess](../programs/lab/chess.c) | 375,691 | 373,068,901 |
 | [Learning XOR](../programs/lab/neural.c) | 15,929 | 3,835,762 |
 | [The learning maze](../programs/lab/rlmaze.c) | 686,301 | 519,535,720 |
 | [The mechanical poet](../programs/lab/markov.c) | 533,189 | 985,386,368 |
 | [ELIZA](../programs/lab/eliza.c) | 7,803 | 5,775,817 |
 | [Polynomial workshop](../programs/lab/poly.c) | 8,516 | 1,526,213 |
-| [SAT solver](../programs/lab/sat.c) | 3,041 | 1,181,283 |
-| [Theorem prover](../programs/lab/prove.c) | 1,580 | 1,388,805 |
+| [SAT solver](../programs/lab/sat.c) | 3,131 | 1,321,608 |
+| [Theorem prover](../programs/lab/prove.c) | 1,592 | 1,391,089 |
 | [The world’s most expensive addition](../programs/lab/expensive.c) | 4,796 | 978,788 |
 | [Spindle OS](../programs/lab/kernel.c) | 31,834 | 78,293,450 |
-| [Endless tape drive](../programs/lab/tapefs.c) | 39,377 | 5,006,411 |
+| [Endless tape drive](../programs/lab/tapefs.c) | 39,377 | 5,035,300 |
 | [A debugger inside a machine](../programs/lab/tmdebug.c) | 9,522 | 4,055,414 |
 | [STRAND inside STRAND](../programs/lab/interpreter.c) | 3,456 | 13,613,984 |
 | [Loom compiler](../programs/lab/loom.loom) | 9,477 | 1,197,267 |

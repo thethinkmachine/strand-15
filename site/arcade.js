@@ -1,155 +1,195 @@
+// The arcade. Each game is a program that takes a key and prints a frame, as pixels or as a board of letters.
+// docs/arcade.md has the formats.
+(() => {
 "use strict";
-const $ = id => document.getElementById(id);
-const fmt = n => n.toLocaleString("en");
+const AGAIN = "again";
+// The keys of the games that move by themselves are added together, for as long as they are held down.
+const LEFT = ["ArrowLeft",1,"←","Left"], RIGHT = ["ArrowRight",2,"→","Right"];
+const UP = title => ["ArrowUp",4,"↑",title], DOWN = title => ["ArrowDown",8,"↓",title];
+const flight = { size: [40,30], bits: 16, words: 6, play: true, hold: true, again: 32 };
 const games = {
+  canyon: {
+    ...flight, title: "Canyon Run", file: "canyon.c", columns: true, steps: 72,
+    about: "Fly low between the pillars",
+    guide: "Hold the arrow keys to steer your glider. Dodge the pillars, go over and under the bridges, and fly through the yellow rings for speed, points and a repair. It gets faster, and four crashes end the run.",
+    pad: [LEFT,UP("Climb"),RIGHT,DOWN("Dive")], keys: [["n",32,"New run"]],
+    events: ["","Through the ring! +10","Crash!"]
+  },
+  trench: {
+    ...flight, title: "Star Trench", file: "trench.c", columns: true, steps: 66,
+    about: "Shoot the turrets, dodge the towers",
+    guide: "Hold the arrow keys to steer and Space to fire. Red turrets are worth 10. A golden port ends each level, low on the floor: hit it for 50 and a full shield.",
+    pad: [LEFT,UP("Climb"),RIGHT,DOWN("Dive")], keys: [[" ",16,"Fire"],["n",32,"New run"]],
+    events: ["","Hit! +10","Crash!","The port is gone! +50"]
+  },
+  rally: {
+    ...flight, title: "Night Rally", file: "rally.c", words: 7, steps: 50,
+    about: "Beat the clock on a dark road",
+    guide: "The car speeds up by itself. Steer with the left and right arrows, hold up to go flat out and down to brake. Bends push you outwards, and grass slows you down. Each checkpoint, a white band across the road, gives you more time.",
+    pad: [LEFT,UP("Faster"),RIGHT,DOWN("Brake")], keys: [["n",32,"New race"]],
+    events: ["","Checkpoint! More time","Crash!"]
+  },
+  tunnel: {
+    ...flight, title: "Tunnel Rush", file: "tunnel.c", steps: 96,
+    about: "Spin round to find the gap",
+    guide: "Your ship clings to the wall of a tunnel. Go round it with the left and right arrows, and be at the gap when a red gate arrives. Later gates have smaller gaps and score more.",
+    pad: [LEFT,RIGHT], keys: [["n",32,"New run"]],
+    events: ["","Through!","Crash!"]
+  },
+  marble: {
+    ...flight, title: "Marble Drop", file: "marble.c", steps: 118,
+    about: "Roll and jump over nothing",
+    guide: "Steer with the left and right arrows and jump with up or Space. The tiles float over a long drop, and golden ones are worth 5. You have three marbles.",
+    pad: [LEFT,UP("Jump"),RIGHT], keys: [[" ",16,"Jump"],["n",32,"New game"]],
+    events: ["","Gold! +5","There it goes…"]
+  },
   maze: {
-    title: "3D Maze", file: "maze3d.asm", size: [32,16], bits: 16,
-    guide: "Follow the yellow arrow on the map. Use the arrow keys to turn and walk through the corridors.",
-    keys: [["ArrowLeft",2,"← Left"],["ArrowUp",1,"↑ Forward"],["ArrowRight",3,"→ Right"]],
-    benchmark: [21341,5062208]
+    title: "3D Maze", file: "maze.c", size: [40,32], columns: true, bits: 16, words: 6,
+    about: "Find the gems, then the way out",
+    guide: "Walk into the three golden gems to collect them, then reach the exit. It turns from red to green when it opens. Every level is a new maze.",
+    pad: [["ArrowLeft",2,"←","Turn left"],["ArrowUp",1,"↑","Walk forward"],["ArrowRight",3,"→","Turn right"],["ArrowDown",4,"↓","Walk back"]],
+    keys: [["n",5,"New maze"]]
   },
   sunrift: {
-    title: "Sunrift", file: "sunrift.c", size: [25,15], bits: 20,
-    guide: "Mine all three golden sunstones. The first is in your sights. Fly through the arch and build with the four materials below.",
-    keys: Object.entries({w:"Forward",s:"Back",a:"Left",d:"Right",q:"Turn ↶",e:"Turn ↷",r:"Look up",f:"Look down",
+    title: "Sunrift", file: "sunrift.c", size: [25,15], bits: 20, words: 9,
+    about: "Fly, mine and build on an island",
+    guide: "Mine all three golden sunstones. The first is in your sights. Fly through the arch, and build with four materials. Clicking mines and right-clicking places.",
+    pad: [],
+    keys: Object.entries({w:"Forward",s:"Back",a:"Left",d:"Right",q:"Turn left",e:"Turn right",r:"Look up",f:"Look down",
       i:"Fly up",k:"Fly down",m:"Mine",p:"Place",1:"Shale",2:"Moss",3:"Cedar",4:"Coral"})
-      .map(([key, title]) => [key, key.charCodeAt(0), key.toUpperCase()+" "+title])
-      .sort((a,b) => Number(a[1]<60)-Number(b[1]<60)),
-    benchmark: [280378,342718674]
+      .map(([key, title]) => [key, key.charCodeAt(0), title])
+      .sort((a,b) => Number(a[1]<60)-Number(b[1]<60))
   },
   snake: {
-    title: "Snake", file: "snake.c", size: [16,12], bits: 16, delay: 320,
-    guide: "Eat the pink fruit. Avoid the edges and your own tail. Each arrow takes one step, or press Play to keep moving.",
-    keys: [["ArrowLeft",4,"← Left"],["ArrowUp",1,"↑ Up"],["ArrowDown",3,"↓ Down"],["ArrowRight",2,"→ Right"],[" ",0,"Step"]],
-    benchmark: [4146,1262817]
+    title: "Snake", file: "snake.c", size: [16,12], bits: 16, words: 7, cells: true, play: true,
+    about: "Eat, grow and mind the rocks",
+    guide: "Press Play and steer to the pink fruit. Every fifth one raises the pace, drops a rock and leaves a green bonus worth three. Without Play, each arrow takes one step.",
+    pad: [["ArrowLeft",4,"←","Left"],["ArrowUp",1,"↑","Up"],["ArrowRight",2,"→","Right"],["ArrowDown",3,"↓","Down"]],
+    keys: [["n",5,"New game"]]
   },
-  life: {
-    title: "Conway’s Life", file: "life.c", size: [16,12], bits: 16, delay: 250,
-    guide: "Tap any cell to toggle it. Three neighbours bring a cell to life. Two or three keep it alive. Step through generations or press Play.",
-    keys: [[" ",0,"Step"],["g",3,"Glider"],["c",1,"Clear"],["s",2,"Seed"]],
-    benchmark: [7555,3243990]
+  race: {
+    title: "Drift Circuit", file: "race.c", size: [33,13], board: road, play: true, idle: 46, delay: 420,
+    about: "Hold the bends at full speed",
+    guide: "Clear 96 segments with your hull in one piece. Steer with the left and right arrows, and look two bends ahead before you speed up. Play keeps the car rolling. Without it, each key is one turn. A perfect run takes 26.",
+    pad: [["ArrowLeft",97,"←","Left"],["ArrowUp",119,"↑","Faster"],["ArrowRight",100,"→","Right"],["ArrowDown",115,"↓","Slower"]],
+    keys: [[" ",46,"Coast"],["n",AGAIN,"New race"]]
+  },
+  rogue: {
+    title: "Lantern Deep", file: "rogue.c", size: [20,12], board: cave,
+    about: "Three floors of goblins and gold",
+    guide: "Find the stairs on each floor, the white arrow, and get out with as much gold as you can. Walk into a goblin to strike it first. Pink potions heal. Every step gives the goblins a turn.",
+    pad: [["ArrowLeft",97,"←","Left"],["ArrowUp",119,"↑","Up"],["ArrowRight",100,"→","Right"],["ArrowDown",115,"↓","Down"]],
+    keys: [["n",AGAIN,"New game"]]
+  },
+  chess: {
+    title: "Pocket chess", file: "chess.c", size: [8,8], board: chess, typed: true,
+    about: "Play the machine, or a friend",
+    guide: "Click a piece and then its square, or type a move like e2e4. Computer move plays for whoever is next. Castle with e1g1, and promote with e7e8q.",
+    pad: [],
+    keys: [["c","?\n","Computer move"],["n",AGAIN,"New game"]]
   }
 };
+const UNIT = [40,58];                     // the size of a letter on a board, and the height of a row of road
 const sizes = [null,[25,15],[49,29],[105,61],[209,121]];
-const sessions = new Map(), engines = {sunrift:"fast"};
+const sessions = new Map(), engines = {sunrift:"fast",chess:"fast"};
 const view = $("view"), ctx = view.getContext("2d");
 const channel = new MessageChannel();
-let current, version = 0, timer, showAssembly = false;
-const palette = {
-  ".":["#131826","#303a54"], ":":["#261e19","#584638"], "%":["#d6783e","#ffbe82"],
-  "=":["#96522e","#ce8454"], "+":["#783c2a","#b0644a"], "-":["#542e26","#885240"]
-};
+let current, version = 0, timer, film, near = false;
+const held = new Set();                   // the keys that are down
+let tapped = 0;                           // and those that were, since the last frame
 const active = s => s.cpu.status === "ready";
 const waiting = s => s.cpu.status === "waiting";
 const outputEnd = s => s.tm ? s.cpu.head[TAPE.OUTPUT] : s.cpu.output.length;
 
 function create(id, tm, scale, seed) {
-  const game = games[id], source = ARCADE[game.file];
-  const assembly = source?.assembly ?? STRAND.programs[game.file];
-  const program = assemble(assembly);
+  const game = games[id], program = assemble(ARCADE[game.file].assembly);
   const [w,h] = id === "sunrift" ? sizes[scale] : game.size;
-  const word = program.word(id === "sunrift" ? [36,seed,scale] : []);
+  const word = program.word(id === "sunrift" ? [36,seed,scale] : id === "maze" ? [seed] : []);
   const cpu = tm ? new Machine(word,true) : new FastCPU(word,true);
-  const expected = id === "maze" ? 529 : (w*h+(id === "sunrift" ? 9 : id === "life" ? 2 : 3))*(game.bits+1);
-  return {id,tm,game,program,assembly,source:source?.source,scale,seed,cpu,w,h,expected,
-    start:0,movesStart:0,costs:new Float64Array(UNITS.length),offset:0,elapsed:0,frame:0,paused:false,auto:false,queued:null,buffer:null,log:"",error:""};
+  const expected = game.board ? 0 : (w*h+game.words)*(game.bits+1);
+  return {id,tm,game,program,scale,seed,cpu,w,h,expected,rows:0,
+    start:0,movesStart:0,offset:0,elapsed:0,paused:false,auto:false,queue:[],feed:[],frames:[],shown:0,log:"",error:""};
 }
 
 function cancel() {
   version++;
+  stopFilm();
   clearTimeout(timer);
 }
 function select(id, engine, reset=false, scale, seed) {
   cancel();
+  held.clear(); tapped = 0;
   if (current) current.auto = false;
   engines[id] = engine;
   const key = id+"-"+engine, old = sessions.get(key);
   if (!old || reset) sessions.set(key, create(id,engine==="tm",scale ?? old?.scale ?? (engine==="tm"?1:3),seed ?? old?.seed ?? 0));
   const s = current = sessions.get(key);
-  s.queued = null;
-  showAssembly = false;
+  s.queue.length = 0;
   $("title").textContent = s.game.title;
   $("guide").textContent = s.game.guide;
-  document.title = s.game.title+" · STRAND-15 Arcade";
-  for (const link of document.querySelectorAll(".pick a")) {
-    const chosen = link.hash === "#"+id;
-    link.classList.toggle("plain",!chosen);
-    if (chosen) link.setAttribute("aria-current","page"); else link.removeAttribute("aria-current");
-  }
-  for (const name of ["tm","fast"]) {
-    $(name).classList.toggle("plain",name!==engine);
-    $(name).setAttribute("aria-pressed",name===engine);
-  }
-  $("explanation").textContent = s.tm ? "All 15 tapes run one transition at a time. "+(id==="sunrift"?"Large frames can take minutes.":"") :
-    "JavaScript executes STRAND-15 instructions directly. Tape moves aren’t simulated.";
-  $("options").hidden = id!=="sunrift";
+  $("file").textContent = s.game.file;
+  $("listing").textContent = ARCADE[s.game.file].source;
+  $("listing").scrollTop = 0;
+  for (const card of $("games").children) card.setAttribute("aria-pressed", card.dataset.game===id);
+  $("engine").value = engine;
   $("resolution").value = s.scale;
+  $("sizes").hidden = $("aim").hidden = id!=="sunrift";
   $("map").hidden = id!=="maze";
-  $("auto").hidden = !s.game.delay;
-  $("keys").replaceChildren();
-  for (const [,value,title] of s.game.keys) {
+  $("play").hidden = !s.game.play;
+  $("typed").hidden = !s.game.typed;
+  $("typed-move").value = s.from = "";
+  $("pause").hidden = $("progress").hidden = !(s.tm && id==="sunrift");
+  const buttons = (list, big) => list.map(([key,value,title,label]) => {
     const button = document.createElement("button");
-    button.className = "button plain";
-    button.textContent = title;
+    button.className = big ? "button" : "button plain";
+    button.textContent = big || key===" " ? title : key.toUpperCase()+" "+title;
+    if (label) button.setAttribute("aria-label", label);
     button.dataset.value = value;
-    button.onclick = () => command(value);
-    $("keys").append(button);
+    if (s.game.hold && value !== 32) {
+      button.onpointerdown = e => { button.setPointerCapture(e.pointerId); press(value); };
+      button.onpointerup = button.onpointercancel = () => held.delete(value);
+      button.onclick = e => { if (!e.detail) { press(value); held.delete(value); } };   // from the keyboard
+    } else button.onclick = () => command(value);
+    return button;
+  });
+  $("pad").replaceChildren(...buttons(s.game.pad, true));
+  $("pad").hidden = !s.game.pad.length;
+  $("keys").replaceChildren(...buttons(s.game.keys, false));
+  if (id==="sunrift") {
+    const island = document.createElement("button");
+    island.className = "button plain";
+    island.textContent = "New island";
+    island.onclick = () => select("sunrift",engines.sunrift,true,current.scale,(current.seed+1)%1000);
+    $("keys").append(island);
   }
-  $("rateLabel").textContent = s.tm ? "Moves/s" : "Instructions/s";
-  $("mode").textContent = s.tm ? "The 15 tapes" : "CPU registers";
-  $("details").textContent = s.tm ? "The middle column marks the heads. Gold highlights the tapes touched by the last transition." :
-    "The fast engine models the registers, RAM, stack, input, output, data tape and code loader. Select the 15-tape machine to inspect its heads.";
-  $("tapes").hidden = $("cost").hidden = !s.tm;
-  view.width = id==="maze" ? 960 : id==="sunrift" ? s.w : s.w*40;
-  view.height = id==="maze" ? 960 : id==="sunrift" ? s.h : s.h*40;
-  view.setAttribute("aria-label",s.game.title+" game display");
-  view.style.cursor = id==="life"||id==="sunrift"?"crosshair":"default";
-  $("aim").hidden = id!=="sunrift";
-  $("result").textContent = s.log;
+  shape(s,view);
+  view.setAttribute("aria-label", s.game.title+". "+s.game.guide);
+  view.style.cursor = id==="sunrift" ? "crosshair" : id==="chess" ? "pointer" : "default";
   $("map").getContext("2d").clearRect(0,0,480,480);
-  if (s.buffer) paint(s,s.buffer);
+  timeline(s);
+  if (s.frames.length) show(s,s.shown);
   s.rows=0;
-  source();
   refresh();
   if (active(s) && !s.paused) schedule();
 }
 
-function source() {
-  const s = current;
-  $("asm").hidden = !s.source;
-  $("filename").textContent = showAssembly ? "Compiled assembly" : s.game.file;
-  $("source").textContent = showAssembly || !s.source ? s.assembly : s.source;
-  $("source").scrollTop = 0;
-  $("asm").textContent = showAssembly ? "Show source" : "Show assembly";
+// The walls, gems and exit are in RAM. Read them when a frame is done, before another key can alter them.
+function walls(s) {
+  const words = s.tm ? s.cpu.content(TAPE.RAM).split(",").slice(1) : null;
+  const at = Number(s.program.names.get("g_map"));
+  return Array.from({length:256},(_,i)=>words ? parseInt(words[at+i]||"0",2) : s.cpu.ram.get(at+i)??0);
 }
-function maze(s, raw) {
-  ctx.font = '600 34px "Martian Mono", monospace';
-  ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  [...raw].forEach((c,i) => {
-    if (c==="/") return;
-    const x=(i%33)*30, y=Math.floor(i/33)*60;
-    const [bg,fg]=palette[c];
-    ctx.fillStyle=bg; ctx.fillRect(x,y,30,60);
-    ctx.fillStyle=fg; ctx.fillText(c,x+15,y+30);
-  });
-  // Snapshot RAM only at the input boundary, before another command can alter it.
-  if (waiting(s)) {
-    const words = s.tm ? s.cpu.content(TAPE.RAM).split(",").slice(1) : null;
-    const read = (name,i=0) => {
-      const addr=Number(s.program.names.get(name))+i;
-      return words ? parseInt(words[addr]||"0",2) : s.cpu.ram.get(addr)??0;
-    };
-    s.map = Array.from({length:256},(_,i)=>read("map",i));
-    s.player = [read("px"),read("py"),read("ang")];
-  }
+function maze(s, cells, [x,y,angle,gems,event,level]) {
   const map=$("map").getContext("2d");
-  s.map.forEach((wall,i)=>{
-    map.fillStyle=wall?"#7a0719":"#241238"; map.fillRect(i%16*30,(i>>4)*30,30,30);
-  });
-  const [x,y,a]=s.player;
-  map.save(); map.translate(x*30/4096,y*30/4096); map.rotate(a*Math.PI/8);
-  map.fillStyle="#f7b618"; map.beginPath(); map.moveTo(21,0); map.lineTo(-11,11); map.lineTo(-11,-11); map.fill(); map.restore();
-  s.log="32 × 16 characters · "+s.frame+" turns";
+  const colours=["#241238","#7a0719","#ffe04f",gems===3?"#4ee49b":"#ff6b6b"];
+  for (let i=0;i<225;i++) {
+    const u=i%15, v=Math.floor(i/15);
+    map.fillStyle=colours[cells[16*v+u]]; map.fillRect(u*32,v*32,32,32);
+  }
+  map.save(); map.translate(x/128,y/128); map.rotate(angle*Math.PI/8);
+  map.fillStyle="white"; map.beginPath(); map.moveTo(18,0); map.lineTo(-11,12); map.lineTo(-11,-12); map.fill(); map.restore();
+  const notice=[gems===3?"The exit is open":"","Blocked","Took a gem","Locked: find every gem","Escaped! Press any key for the next maze"][event];
+  s.log="Level "+level+" · "+gems+"/3 gems"+(notice?" · "+notice:"");
 }
 
 // The simulator writes one bit per cell. A row is displayable as soon
@@ -169,78 +209,176 @@ function rgb565(rgb) {
   return [(rgb>>11)*255/31, ((rgb>>5)&63)*255/63, (rgb&31)*255/31, 255];
 }
 
-function paint(s, raw) {
-  if (s.id==="maze") { maze(s,raw); return; }
-  const words=raw.slice(0,-1).split(";").map(v=>parseInt(v,2));
-  const count=s.w*s.h;
-  const image=ctx.createImageData(s.w,s.h);
-  for(let i=0;i<count;i++){
-    const [r,g,b]=rgb565(words[i]);
-    if(s.id==="sunrift") image.data.set([r,g,b,255],4*i);
-    else {
-      ctx.fillStyle="rgb("+r+","+g+","+b+")";
-      ctx.fillRect(i%16*40,Math.floor(i/16)*40,38,38);
+function shape(s, canvas) {
+  s.cell = s.game.cells ? 640/s.w : 1;    // boards have lines between their cells
+  [canvas.width,canvas.height] = s.game.board ? [s.w*UNIT[0],s.h*(s.id==="race"?UNIT[1]:UNIT[0])] : [s.w*s.cell,s.h*s.cell];
+  canvas.style.imageRendering = s.game.board ? "auto" : "";
+}
+
+// Boards of letters. Each function draws one page and returns the lines that are not on the board.
+function road(ctx, lines) {
+  const [u,v] = UNIT;
+  const box = (colour,x,y,w=1,h=1) => { ctx.fillStyle=colour; ctx.fillRect(x*u,y*v,w*u,h*v); };
+  box("#ffb27a",0,0,33);
+  ctx.fillStyle = "#7d4a86";
+  for (let at=lines[0].indexOf("^^"); at>=0; at=lines[0].indexOf("^^",at+2)) {
+    ctx.beginPath(); ctx.moveTo((at-4)*u,v); ctx.lineTo((at+1)*u,4); ctx.lineTo((at+6)*u,v); ctx.fill();
+  }
+  let car;
+  for (let y=1; y<13; y++) {
+    const line=lines[y], from=line.indexOf("|"), to=line.lastIndexOf("|");
+    box(y&1?"#2f8f5b":"#2a8453",0,y,33);
+    box(y&1?"#4b4560":"#464059",from,y,to-from+1);
+    for (let x=0; x<33; x++) {
+      const c=line[x];
+      if (c==="*") { box("#1c6340",x+.1,y+.15,.8,.7); box("#5cc07d",x+.25,y+.15,.5,.35); }
+      else if (c==="|") box(y&1?"#fff3d2":"#e0364a",x+.2,y,.6);
+      else if (c===":") box("#ffdf76",x+.4,y+.15,.2,.7);
+      if (c==="^"||c==="X"&&line[x-1]!=="X") car ??= [c==="X"?x+1:x,y,c==="X"];
     }
   }
-  if(s.id==="sunrift"){
-    ctx.putImageData(image,0,0);
+  if (car) {
+    const [x,y,crashed]=car, body=crashed?"#8a8296":"#f7b618";
+    box("#1a1024",x-1,y+.1,.6,.8); box("#1a1024",x+1.4,y+.1,.6,.8);
+    box(body,x-.7,y-.15,2.4,1.05); box("#241238",x-.2,y+.05,1.4,.4);
+    box(crashed?"#ff633e":"#c4122f",x-.6,y+.65,.5,.2); box(crashed?"#ff633e":"#c4122f",x+1.1,y+.65,.5,.2);
+  }
+  return lines.slice(13);
+}
+function cave(ctx, lines) {
+  const u=UNIT[0], box=(colour,x,y,w,h)=>{ ctx.fillStyle=colour; ctx.fillRect(x*u,y*u,w*u,h*u); };
+  const dot=(colour,x,y,r)=>{ ctx.fillStyle=colour; ctx.beginPath(); ctx.arc(x*u,y*u,r*u,0,7); ctx.fill(); };
+  for (let y=0; y<12; y++) for (let x=0; x<20; x++) {
+    const c=lines[y][x];
+    if (c==="#") { box("#4d3568",x,y,1,1); box("#74559a",x,y,1,.68); continue; }
+    box((x+y)&1?"#1d1a33":"#211e3a",x,y,1,1);
+    if (c==="$") { dot("#c98a12",x+.5,y+.56,.24); dot("#ffdf76",x+.5,y+.5,.24); }
+    else if (c==="!") { box("#fff3d2",x+.42,y+.16,.16,.2); dot("#ff9db8",x+.5,y+.58,.24); }
+    else if (c===">") { ctx.fillStyle="white"; ctx.beginPath(); ctx.moveTo((x+.28)*u,(y+.2)*u); ctx.lineTo((x+.8)*u,(y+.5)*u); ctx.lineTo((x+.28)*u,(y+.8)*u); ctx.fill(); }
+    else if (c==="g") { dot("#43c78b",x+.5,y+.54,.32); box("#43c78b",x+.1,y+.34,.8,.14); box("#1a1024",x+.34,y+.46,.1,.14); box("#1a1024",x+.56,y+.46,.1,.14); }
+    else if (c==="@") { dot("#f7b61830",x+.5,y+.5,.5); box("#f7b618",x+.24,y+.42,.52,.46); dot("#fff3d2",x+.5,y+.3,.2); }
+  }
+  return lines.slice(12);
+}
+function chess(ctx, lines, from) {
+  const u=UNIT[0];
+  ctx.textAlign="center"; ctx.textBaseline="middle";
+  for (let y=0; y<8; y++) for (let x=0; x<8; x++) {
+    const c=lines[y][2+2*x], dark=(x+y)&1, square="abcdefgh"[x]+(8-y), kind="kqrbnp".indexOf(c.toLowerCase());
+    ctx.fillStyle=square===from?"#ff9db8":lines[9].startsWith("Last")&&lines[9].slice(10).includes(square)?(dark?"#c99a2e":"#ffdf76"):dark?"#aa6e52":"#ffe4ad";
+    ctx.fillRect(x*u,y*u,u,u);
+    if (kind>=0) {
+      const piece=String.fromCharCode(9818+kind)+"\ufe0e";
+      ctx.font=u*.74+"px 'Segoe UI Symbol', 'DejaVu Sans', serif";
+      ctx.lineWidth=3; ctx.strokeStyle="#241238"; ctx.strokeText(piece,(x+.5)*u,(y+.54)*u);
+      ctx.fillStyle=c===c.toLowerCase()?"#241238":"white"; ctx.fillText(piece,(x+.5)*u,(y+.54)*u);
+    }
+    ctx.fillStyle="#241238"; ctx.font="bold "+u*.17+"px monospace";
+    if (!x) ctx.fillText(8-y,(x+.1)*u,(y+.14)*u);
+    if (y===7) ctx.fillText(square[0],(x+.9)*u,(y+.88)*u);
+  }
+  return lines.slice(9);
+}
+const letters = raw => raw.replace(/([01]+);/g,(_,v)=>String.fromCharCode(parseInt(v,2)));
+// A message without a board, such as "Illegal move", goes under the board that was there.
+function page(s, raw) {
+  const text=letters(raw).split("\f").at(-1), rows=s.game.board===chess?9:s.h, last=s.frames.at(-1);
+  if (!last||text.split("\n").length>rows) return text;
+  return last.raw.split("\n").slice(0,rows).join("\n")+"\n"+text;
+}
+
+function picture(s, words, ctx) {
+  const count=s.w*s.h, image=ctx.createImageData(s.w,s.h);
+  for(let i=0;i<count;i++){
+    const colour=rgb565(words[i]);
+    if(s.cell>1){
+      ctx.fillStyle="rgb("+colour.slice(0,3)+")";
+      ctx.fillRect(i%s.w*s.cell,Math.floor(i/s.w)*s.cell,s.cell-2,s.cell-2);
+    }
+    // Some games send their pictures by column
+    else image.data.set(colour,4*(s.game.columns?Math.floor(i/s.h)+i%s.h*s.w:i));
+  }
+  if(s.cell===1)ctx.putImageData(image,0,0);
+}
+
+function paint(s, {raw,cells}) {
+  if (s.game.board) {
+    s.log=s.game.board(ctx,raw.split("\n"),s.from).filter(Boolean).join(" · ").replaceAll("  "," · ")+
+      (s.cpu.status==="halted"&&s.shown===s.frames.length-1?" · Press N to play again":"");
+    return;
+  }
+  const words=raw.slice(0,-1).split(";").map(v=>parseInt(v,2)), count=s.w*s.h;
+  picture(s,words,ctx);
+  if(s.id==="maze"){
+    maze(s,cells,words.slice(count));
+  }else if(s.id==="sunrift"){
     const [x,y,z,yaw,,held,found,target,action]=words.slice(count);
     const names=["Air","Shale","Moss","Cedar","Coral","Sunstone"];
     const notice=["Aim at "+names[target],"Mined","Placed "+names[held],"No space or target","Blocked"][action];
     s.log=(found===3?"All sunstones found!":found+"/3 sunstones")+" · "+notice+" · "+["N","NE","E","SE","S","SW","W","NW"][yaw]+" "+[x,y,z].join(",")+" · Island "+s.seed;
     for (const button of $("keys").children) if (+button.dataset.value<60) button.setAttribute("aria-pressed",+button.dataset.value===48+held);
-  }else if(s.id==="life") s.log="Generation "+words[count]+" · "+words[count+1]+" alive";
-  else s.log="Score "+words[count]+" · "+(["Heading "+["","up","right","down","left"][words[count+2]],"Game over","Board full!"][words[count+1]]);
-}
-
-function inspect(s) {
-  const cpu=s.cpu;
-  if(s.tm){
-    if($("inside").getBoundingClientRect().top<innerHeight){
-      const total=cpu.steps-s.movesStart;
-      for(const [i,bar] of [...$("units").children].entries()){
-        bar.hidden=!s.costs[i];
-        bar.children[1].value=total?s.costs[i]/total:0;
-        bar.lastChild.textContent=fmt(s.costs[i]);
-      }
-      const touched=cpu.touched();
-      STRAND.tapes.forEach(([name],i)=>{
-        const h=cpu.head[i], line=$("tapes").children[i], cells=line.lastChild.children;
-        line.classList.toggle("touched",touched.includes(i));
-        cells[0].textContent=cpu.read(i,h-38,h);
-        cells[1].textContent=cpu.read(i,h,h+1);
-        cells[2].textContent=cpu.read(i,h+1,h+39);
-      });
+  }else if(s.game.hold){
+    const [score,best,left,level,event,over,speed]=words.slice(count);
+    if(s.shown===s.frames.length-1&&over&&!s.over){ s.over=true; s.ended=performance.now(); s.auto=false; }
+    s.log="Score "+score+" · Best "+best+" · "+(s.id==="rally"?"Time "+left+" · "+4*speed+" km/h":(s.id==="marble"?"Marbles ":"Shield ")+left)+
+      " · Level "+level+(over?" · Game over. Press N or Play":event?" · "+s.game.events[event]:"");
+  }else {
+    const [score,best,level,outcome,,time,pace]=words.slice(count);
+    if(s.shown===s.frames.length-1){
+      s.delay=pace;
+      s.over=outcome>0;
+      if(s.over)s.auto=false;
     }
-    $("state").textContent=STRAND.states[cpu.state][0]+" · "+fmt(cpu.steps)+" moves overall";
-  }else{
-    $("state").textContent=["ACC  "+cpu.acc,"X    "+cpu.x,"Y    "+cpu.y,"PC   "+cpu.pc,"Carry  "+Number(cpu.carry),
-      "Stack depth  "+cpu.stack.length,"Instructions  "+fmt(cpu.instructions)].join("\n");
+    s.log="Score "+score+" · Best "+best+" · Level "+level+(["",
+      " · Game over. Press N or Play"," · Board full! You win"][outcome])+(time?" · Bonus "+time:"");
   }
 }
-function refresh(){
-  const s=current,cpu=s.cpu;
-  const inst=cpu.instructions-(s.tm&&waiting(s)?1:0)-s.start;
-  const moves=s.tm?cpu.steps-s.movesStart:0;
-  const time=s.elapsed;
-  $("instructions").textContent=fmt(inst);
-  $("moves").textContent=s.tm?fmt(moves):"—";
-  $("elapsed").textContent=time<1000?time.toFixed(1)+" ms":(time/1000).toFixed(2)+" s";
-  $("rate").textContent=time?fmt(Math.round(1000*(s.tm?moves:inst)/time)):"—";
-  $("phase").textContent=s.error || (s.paused?"Paused":active(s)?"Drawing":waiting(s)?"Frame complete":"Finished")+" · "+s.game.bits+" bits";
-  $("progress").value=Math.min(1,(outputEnd(s)-s.offset)/s.expected);
-  if(s.tm&&s.id==="sunrift"&&active(s))preview(s);
-  $("loading").hidden=(!!s.buffer||s.rows>0)&&!s.error&&!s.paused;
-  $("loading").textContent=s.error||(s.paused?"Paused":"Drawing…");
-  $("result").textContent=s.log;
-  $("auto").textContent=s.auto?"Stop":"Play";
-  $("auto").disabled=s.paused||!!s.error||(!active(s)&&!waiting(s));
-  $("pause").disabled=!!s.error||(!active(s)&&!s.paused);
-  $("pause").textContent=s.paused?"Resume":"Pause";
-  for (const button of $("keys").children) button.disabled=s.paused||!!s.error||(!waiting(s)&&!(s.auto&&s.id==="snake"));
-  inspect(s);
+
+// Every frame of a session is kept, up to a limit, to look back at. A new key goes on from the last one.
+function keep(s, frame) {
+  s.frames.push(frame);
+  const most=Math.max(20,Math.min(400,Math.floor(3e7/frame.raw.length)));
+  if(s.frames.length>most)s.frames.shift();
+  s.shown=s.frames.length-1;
+  if(s===current){ timeline(s); show(s,s.shown); }
 }
-function schedule(){ channel.port2.postMessage(version); }
+function timeline(s) {
+  $("timeline").hidden=s.frames.length<2;
+  $("position").max=Math.max(0,s.frames.length-1);
+}
+function show(s, i) {
+  s.shown=i;
+  $("position").value=i;
+  $("frame").textContent=(i+1)+" of "+s.frames.length;
+  paint(s,s.frames[i]);
+  $("result").textContent=s.log;
+}
+function stopFilm(){ clearInterval(film); film=null; $("replay").textContent="Replay"; }
+
+function refresh(){
+  const s=current,cpu=s.cpu,drawing=active(s)&&!s.paused;
+  const n=s.tm?cpu.steps-s.movesStart:cpu.instructions-s.start;
+  const time=s.elapsed<100?s.elapsed.toFixed(1)+" ms":(s.elapsed/1000).toFixed(2)+" s";
+  $("walked").textContent=s.error || (s.paused?"Paused after ":drawing?"Drawing: ":"This frame took ")+
+    comma(n)+(s.tm?" moves":" instructions")+(drawing?"":" in "+time);
+  if(s.game.hold&&s.auto&&s.gap){
+    // Numbers that change with every frame can't be read. Only finished frames count.
+    if(!drawing&&(!s.told||performance.now()-s.told>500)){
+      s.told=performance.now();
+      s.pace=Math.round(1000/s.gap)+" frames a second, "+comma(Math.round(n/1000)*1000)+(s.tm?" moves":" instructions")+" each";
+    }
+    if(s.pace)$("walked").textContent=s.pace;
+  }
+  if(s.tm&&s.id==="sunrift"){
+    $("progress").value=Math.min(1,(outputEnd(s)-s.offset)/s.expected);
+    if(active(s))preview(s);
+  }
+  $("result").textContent=s.log;
+  $("play").textContent=s.auto?"Stop":"Play";
+  $("pause").disabled=!active(s);
+  $("pause").textContent=s.paused?"Resume":"Pause";
+}
+function schedule(){ if(near)channel.port2.postMessage(version); }
 channel.port1.onmessage=event=>{
   if(event.data!==version)return;
   const s=current,cpu=s.cpu;
@@ -248,8 +386,9 @@ channel.port1.onmessage=event=>{
   try{
     const start=performance.now();
     do {
-      if(s.tm)cpu.run(50000,-1,s.costs);
+      if(s.tm)cpu.run(50000);
       else cpu.run(20000);
+      if(waiting(s)&&s.feed.length)cpu.feed(s.feed.shift());
     } while(active(s)&&performance.now()-start<12);
     s.elapsed+=performance.now()-start;
     if(active(s)){
@@ -259,65 +398,110 @@ channel.port1.onmessage=event=>{
     }
     if(!waiting(s)&&cpu.status!=="halted")throw Error("Machine "+cpu.status);
     const raw=s.tm?cpu.read(TAPE.OUTPUT,s.offset,outputEnd(s)):cpu.output.slice(s.offset);
-    if(raw.length!==s.expected)throw Error("Unexpected frame length "+raw.length);
-    s.buffer=raw;
-    paint(s,raw);
-    if(!waiting(s))s.auto=false;
+    if(!s.game.board&&raw.length!==s.expected)throw Error("Unexpected frame length "+raw.length);
+    // Walking into a wall of the cave prints nothing
+    if(raw)keep(s,s.game.board?{raw:page(s,raw)}:{raw,cells:s.id==="maze"?walls(s):null});
+    if(!waiting(s)){s.auto=false;s.queue.length=0;}
     refresh();
-    if(s.auto)timer=setTimeout(()=>command(s.queued??0),s.game.delay);
+    if(s.auto&&s.game.hold){
+      // 20 frames a second at most
+      timer=setTimeout(()=>{ const keys=[...held].reduce((a,b)=>a|b,tapped); tapped=0; send(s.queue.shift()??keys); },Math.max(0,50-(performance.now()-s.sent)));
+    }
+    else if(s.auto)timer=setTimeout(()=>send(s.queue.shift()??s.game.idle??0),s.delay??s.game.delay);
+    else if(s.queue.length)send(s.queue.shift());
   }catch(error){
     s.error=error.message;s.auto=false;refresh();console.error(error);
   }
 };
 function command(value){
   const s=current;
-  if(s.error||s.paused)return;
-  if(!waiting(s)){
-    if(s.auto&&s.id==="snake"&&active(s))s.queued=value;
+  if(value===AGAIN){select(s.id,engines[s.id],true);return;}
+  if(s.error||s.paused||!active(s)&&!waiting(s))return;
+  if(s.game.hold){ begin(true); return; }
+  // Keys pressed while a frame is drawn wait for it. So do turns while the snake moves by itself.
+  if(waiting(s)&&!(s.auto&&s.id==="snake"))send(value);
+  else if(s.queue.length<2)s.queue.push(value);
+}
+// The games that move by themselves start at the first key
+function press(value){
+  const s=current;
+  if(s.over&&performance.now()-s.ended<700)return;   // that key was meant for the last run
+  held.add(value); tapped|=value;
+  if(!s.auto)begin(s.over);
+}
+function begin(again){
+  const s=current;
+  if(s.error)return;
+  clearTimeout(timer);
+  if(again&&outputEnd(s)>4e7){                       // a clean tape now and then
+    select(s.id,engines[s.id],true);
+    current.auto=true;
     return;
   }
+  s.auto=true; s.gap=s.sent=s.told=0; s.pace="";
+  if(again){ s.over=false; tapped=0; if(waiting(s))send(s.game.again); else s.queue=[s.game.again]; }
+  else if(waiting(s))send(0);
+  refresh();
+}
+function send(value){
+  const s=current;
   clearTimeout(timer);
-  s.queued=null;
+  stopFilm();
+  s.from="";
+  const now=performance.now();
+  if(s.auto&&s.sent&&now-s.sent<1000)s.gap=s.gap?s.gap*.9+(now-s.sent)*.1:now-s.sent;
+  s.sent=now;
+  const [first,...rest]=typeof value==="string"?[...value].map(c=>c.charCodeAt(0)):[value];
+  s.feed=rest;
   if(!s.tm)s.cpu.output="";
   s.rows=0;
   s.offset=outputEnd(s);
   s.start=s.cpu.instructions-(s.tm?1:0);
   s.movesStart=s.cpu.steps;
-  s.costs.fill(0);
-  s.elapsed=0;s.frame++;
-  s.cpu.feed(value);
+  s.elapsed=0;
+  s.cpu.feed(first);
   refresh();schedule();
 }
 
-for(const unit of UNITS){
-  const line=document.createElement("div");
-  line.innerHTML='<span></span><progress max="1"></progress><span></span>';
-  line.firstChild.textContent=unit;
-  line.children[1].setAttribute("aria-label",unit);
-  $("units").append(line);
+const element=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
+for(const [id,game] of Object.entries(games)){
+  const card=element("button","");
+  card.className="card";
+  card.dataset.game=id;
+  card.append(document.createElement("canvas"),element("b",game.title),element("span",game.about));
+  card.onclick=()=>{ history.replaceState(null,"","#"+id); select(id,engines[id]??"tm"); view.focus({preventScroll:true}); $("screen").scrollIntoView({block:"nearest"}); };
+  $("games").append(card);
 }
-for(const [name] of STRAND.tapes){
-  const line=document.createElement("div");
-  line.className="tape";
-  line.innerHTML='<span class="label"></span><div class="cells"><span></span><b></b><span></span></div>';
-  line.firstChild.textContent=name;
-  $("tapes").append(line);
+// The pictures on the cards are the games' own first frames, from the fast engine.
+const later=window.requestIdleCallback??(f=>setTimeout(f,200));
+function thumbnails(){
+  for(const card of $("games").children){
+    const s=create(card.dataset.game,false,2,0), canvas=card.firstChild;
+    s.cpu.run(1e7);
+    shape(s,canvas);
+    if(s.id==="chess")canvas.style.objectPosition="top";
+    if(s.game.board)s.game.board(canvas.getContext("2d"),letters(s.cpu.output).split("\n"));
+    else picture(s,s.cpu.output.split(";",s.w*s.h).map(v=>parseInt(v,2)),canvas.getContext("2d"));
+    if(s.game.steps)later(()=>{
+      // A view from further on says more about these than an empty start
+      for(let i=0;i<s.game.steps;i++){ s.cpu.output=""; s.cpu.feed(0); s.cpu.run(1e7); }
+      picture(s,s.cpu.output.split(";",s.w*s.h).map(v=>parseInt(v,2)),canvas.getContext("2d"));
+    });
+  }
 }
-for(const game of Object.values(games)){
-  const row=$("numbers").insertRow();
-  for(const value of [game.title,game.size.join(" × "),game.bits,...game.benchmark.map(fmt)])row.insertCell().textContent=value;
-}
-$("asm").onclick=()=>{showAssembly=!showAssembly;source()};
-$("fast").onclick=()=>{if(current.tm)select(current.id,"fast")};
-$("tm").onclick=()=>{if(!current.tm)select(current.id,"tm")};
-$("reset").onclick=()=>select(current.id,engines[current.id],true);
+$("engine").onchange=()=>select(current.id,$("engine").value);
+$("again").onclick=()=>select(current.id,engines[current.id],true);
 $("resolution").onchange=()=>select(current.id,engines[current.id],true,+$("resolution").value);
-$("island").onclick=()=>select(current.id,engines[current.id],true,current.scale,(current.seed+1)%1000);
-$("auto").onclick=()=>{
+$("play").onclick=()=>{
+  if(current.game.hold&&!current.auto){ begin(current.over); view.focus({preventScroll:true}); return; }
   current.auto=!current.auto;
   clearTimeout(timer);
-  if(current.auto&&waiting(current))command(0);
+  stopFilm();
+  current.queue.length=0;
+  if(current.auto&&current.cpu.status==="halted"){select(current.id,engines[current.id],true);current.auto=true;}
+  else if(current.auto&&waiting(current))send(current.over?5:current.game.idle??0);
   refresh();
+  if(current.auto)view.focus({preventScroll:true});
 };
 $("pause").onclick=()=>{
   cancel();
@@ -326,29 +510,66 @@ $("pause").onclick=()=>{
   refresh();
 };
 if(!document.fullscreenEnabled)$("full").hidden=true;
-$("full").onclick=()=>document.fullscreenElement?document.exitFullscreen():$("play").requestFullscreen();
+$("full").onclick=()=>document.fullscreenElement?document.exitFullscreen():$("cabinet").requestFullscreen();
 document.onfullscreenchange=()=>$("full").textContent=document.fullscreenElement?"Exit full screen":"Full screen";
 view.onclick=e=>{
-  if(current.id==="sunrift")command(109);
-  if(current.id==="life"){
-    const rect=view.getBoundingClientRect();
-    const x=Math.floor((e.clientX-rect.left)*16/rect.width), y=Math.floor((e.clientY-rect.top)*12/rect.height);
-    if(x>=0&&x<16&&y>=0&&y<12)command(16+16*y+x);
-  }
+  const s=current;
+  if(s.id==="sunrift")command(109);
+  if(s.id!=="chess"||!waiting(s))return;
+  const r=view.getBoundingClientRect();
+  const square="abcdefgh"[Math.min(7,Math.floor(8*(e.clientX-r.left)/r.width))]+(8-Math.min(7,Math.floor(8*(e.clientY-r.top)/r.height)));
+  if(s.from&&s.from!==square){ command(s.from+square+"\n"); return; }
+  s.from=s.from?"":square;
+  stopFilm(); show(s,s.frames.length-1);
+};
+$("position").oninput=()=>{ stopFilm(); show(current,+$("position").value); };
+$("replay").onclick=()=>{
+  if(film){ stopFilm(); return; }
+  const s=current;
+  if(s.auto){ s.auto=false; clearTimeout(timer); refresh(); }
+  let i=0;
+  show(s,i); $("replay").textContent="Stop";
+  film=setInterval(()=>{ show(s,++i); if(i>=s.frames.length-1)stopFilm(); },170);
+};
+$("typed").onsubmit=e=>{
+  e.preventDefault();
+  const move=$("typed-move").value.trim();
+  if(move&&waiting(current)){ command(move+"\n"); $("typed-move").value=""; }
 };
 view.oncontextmenu=e=>{if(current.id==="sunrift"){e.preventDefault();command(112)}};
-document.addEventListener("keydown",e=>{
-  if(e.ctrlKey||e.altKey||e.metaKey||e.target.tagName==="SELECT"||$("play").getBoundingClientRect().bottom<80)return;
-  if(e.key===" "&&e.target.closest("button,a"))return;
-  const key=current.game.keys.find(([k])=>k===(e.key.length===1?e.key.toLowerCase():e.key));
-  if(key){e.preventDefault();command(key[1])}
+// Keys only work inside the game, so that they still scroll the rest of the page.
+$("cabinet").addEventListener("keydown",e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey||["SELECT","INPUT"].includes(e.target.tagName))return;
+  if(e.key===" "&&e.target.tagName==="BUTTON")return;
+  const pressed=e.key.length===1?e.key.toLowerCase():e.key;
+  const key=[...current.game.pad,...current.game.keys].find(([k])=>k===pressed);
+  if(!key)return;
+  e.preventDefault();
+  if(!current.game.hold||key[1]===32)command(key[1]);
+  else if(!e.repeat)press(key[1]);
 });
-new IntersectionObserver(()=>inspect(current)).observe($("inside"));
+document.addEventListener("keyup",e=>{
+  const pressed=e.key.length===1?e.key.toLowerCase():e.key;
+  const key=[...current.game.pad,...current.game.keys].find(([k])=>k===pressed);
+  if(key)held.delete(key[1]);
+});
+window.addEventListener("blur",()=>held.clear());
+// #snake and the others open a game
 function route(){
   const id=location.hash.slice(1);
-  if(Object.hasOwn(games,id)){
-    if(current?.id!==id)select(id,engines[id]??"tm");
-  }else if(!current)select("maze","tm");
+  if(!Object.hasOwn(games,id))return;
+  if(current?.id!==id)select(id,engines[id]??"tm");
+  $("arcade").scrollIntoView();
 }
-window.onhashchange=route;
+// Lay everything out now, so that links further down the page land in the right place. But draw
+// nothing on the tapes until the arcade is near the screen, and play nothing once it is gone.
+thumbnails();
+select("canyon","tm");
+new IntersectionObserver(entries=>{
+  near=entries.at(-1).isIntersecting;
+  if(near){ if(active(current)&&!current.paused){cancel();schedule()} }
+  else if(current.auto){ current.auto=false; clearTimeout(timer); refresh(); }
+},{rootMargin:"300px"}).observe($("arcade"));
+window.addEventListener("hashchange",route);
 route();
+})();

@@ -29,13 +29,19 @@ void scan(){
     }
     tape_left();
 }
+// Explain, then drop the rest of the line. The files stay on the tape.
+void usage(){
+    say("Use W R D L\n");
+    while(ch!=10 && ch!=EOF)ch=in();
+}
 void main(){
     while(1){
         cmd=in();if(cmd==EOF)return;
         if(cmd<=32)continue;
         if(cmd=='L'){say("Files  ");scan();out(10);continue;}
-        if(cmd!='W' && cmd!='D' && cmd!='R'){say("Use W R D L\n");return;}
-        name=in();if(name==EOF || name<=32)return;
+        if(cmd!='W' && cmd!='D' && cmd!='R'){ch=cmd;usage();continue;}
+        name=in();if(name==EOF)return;
+        if(name<=32){ch=name;usage();continue;}
         scan();
         if(cmd=='W'){
             bit(1);bit(1);put(name);

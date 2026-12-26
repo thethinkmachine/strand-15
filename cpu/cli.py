@@ -8,6 +8,7 @@ from . import image
 from .assembler import AssemblyError, assemble
 from .blocks import build
 from .compiler import CompileError, compile_source
+from .decompiler import DecompileError, decompile, disassemble
 from .emulator import emulate, readable
 from .fuzz import difference, words
 from .turing import runner
@@ -48,6 +49,16 @@ def command_asm(args):
     print(compile_source(Path(args.program).read_text()), end="")
 
 
+def command_back(args):
+    """from a machine word, assembly or C, to assembly or C"""
+    source = Path(args.program).read_text()
+    if args.program.endswith(".c"):
+        source = compile_source(source)
+    if args.back is disassemble and not source.lstrip().startswith("^"):
+        source = assemble(source)
+    print(args.back(source), end="")
+
+
 def command_image(args):
     Path(args.output).write_text(image.text())
     states, rules = build().size()
@@ -80,7 +91,7 @@ def main(argv=None):
         sub = commands.add_parser(name, help=summary, description=summary)
         sub.set_defaults(function=function)
         if program:
-            sub.add_argument("program", help="a .asm or .c file")
+            sub.add_argument("program", help="a .asm or .c file" + ("" if function is not command_back else ", or one with a machine word"))
         if data:
             sub.add_argument("--input", default="", metavar="NUMBERS", help='input words, like "3 1 2"')
             sub.add_argument("--text-input", default="", metavar="TEXT", help="input letters")
@@ -93,6 +104,10 @@ def main(argv=None):
     run.add_argument("--max", type=int, metavar="N", help="give up after N instructions, or moves with --machine")
     command("word", command_word, "print what to put on the machine's first tape", data=True)
     command("asm", command_asm, "compile C-like source to assembly")
+    sub = command("disassemble", command_back, "turn a machine word back into assembly")
+    sub.set_defaults(back=disassemble)
+    sub = command("decompile", command_back, "turn a compiled program back into C-like source")
+    sub.set_defaults(back=decompile)
     sub = command("image", command_image, "write the machine as an .automasm file", program=False)
     sub.add_argument("-o", "--output", default="machine/strand15.automasm")
     fuzz = command("fuzz", command_fuzz, "compare the machine with the emulator on random programs", program=False)
@@ -102,7 +117,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         return int(args.function(args) or 0)
-    except (AssemblyError, CompileError, ValueError, OSError) as error:
+    except (AssemblyError, CompileError, DecompileError, ValueError, OSError) as error:
         print(f"strand15: {error}", file=sys.stderr)
         return 2
 

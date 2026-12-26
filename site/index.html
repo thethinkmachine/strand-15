@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>STRAND-15</title>
-<meta name="claude:search" content="The website of STRAND-15, a computer built as a 15-tape Turing machine. Visitors run the real machine in the browser: write assembly, watch all 15 tapes move, and walk through a 3D maze it draws. Also explains the design, the 43 instructions and how to install it. Marigold and crimson, with the 15 tapes moving on the first screen.">
+<meta name="claude:search" content="The website of STRAND-15, a computer built as a 15-tape Turing machine. Visitors run the real machine in the browser: write assembly, watch all 15 tapes move, and play eleven games: five fast 3D ones (a canyon flight, a space trench, a night rally, a tunnel and a rolling marble), a 3D maze, a flying and building game, Snake, a racing game, a dungeon and chess. A lab has 19 more programs, from ELIZA and Conway’s Life to a compiler that compiles itself. Also explains the design, the 43 instructions and how to install it. Marigold and crimson, with the 15 tapes moving on the first screen.">
 <meta name="description" content="A computer with registers, RAM, a stack and 43 instructions, built from nothing but a 15-tape Turing machine. Run it in your browser.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="STRAND-15">
 <meta property="og:title" content="A whole computer, built as one Turing machine">
-<meta property="og:description" content="43 instructions, 15 tapes, 2,044 rules. Run it in your browser, and walk through the 3D maze it draws.">
+<meta property="og:description" content="43 instructions, 15 tapes, 2,044 rules. Run it in your browser, and play the 3D games it draws.">
 <meta property="og:url" content="https://thethinkmachine.github.io/strand-15/">
 <meta property="og:image" content="https://thethinkmachine.github.io/strand-15/preview.png">
 <meta property="og:image:width" content="1200">
@@ -28,10 +28,10 @@
   <nav aria-label="Main">
     <a class="name" href="#top">STRAND-15</a>
     <div class="scroll">
-      <a href="lab.html">Program lab</a>
       <a href="#run">Run it</a>
-      <a href="#maze">Maze</a>
-      <a href="arcade.html">Arcade</a>
+      <a href="#arcade">Arcade</a>
+      <a href="#lab">Lab</a>
+      <a href="#write">Write your own</a>
       <a href="#how">How it works</a>
       <a href="#instructions">Instructions</a>
       <a href="#install">Install</a>
@@ -42,7 +42,7 @@
     <h1>A whole computer, built as one Turing machine</h1>
     <div>
       <p>STRAND-15 has registers, RAM, a stack, multiplication and 43 instructions. Underneath there is only a table of 2,044 rules and 15 tapes.</p>
-      <p class="actions"><a class="button" href="#run">Run it here</a> <a class="button plain" href="#maze">Walk the maze</a></p>
+      <p class="actions"><a class="button" href="#run">Run it here</a> <a class="button plain" href="#arcade">Play the arcade</a></p>
     </div>
   </div>
   <figure>
@@ -91,27 +91,185 @@
   </div>
 </section>
 
-<section class="band maze" id="maze">
+<section class="band tool maze" id="arcade">
   <div class="heading">
-    <h2>It draws 3D, about five million moves at a time</h2>
-    <p>Each view is a fresh run of ray casting on the Turing machine. The colours and the map are added, but your position on the map is read from the machine’s own RAM.</p>
+    <h2>It plays games, a few million moves a frame</h2>
+    <p>The rules, the score and every pixel come from a program on the Turing machine. This page only passes on your keys and shows what is on the output tape.</p>
   </div>
-  <div class="game">
-    <canvas id="view" tabindex="0" width="960" height="960" role="img" aria-label="First-person view of a brick maze. Use the arrow keys to walk."></canvas>
+  <div id="games" role="group" aria-label="Choose a game"></div>
+  <div class="game" id="cabinet">
+    <div>
+      <div class="screen" id="screen">
+        <canvas id="view" tabindex="0" role="img"></canvas>
+        <div id="aim" hidden></div>
+        <progress id="progress" max="1" value="0" aria-label="How much of the frame is drawn" hidden></progress>
+      </div>
+      <div class="timeline" id="timeline" hidden>
+        <button class="button plain" id="replay">Replay</button>
+        <input id="position" type="range" min="0" value="0" aria-label="Frame">
+        <span id="frame"></span>
+      </div>
+      <p class="result" id="result" aria-live="polite"></p>
+    </div>
     <div class="side">
-      <canvas id="map" width="480" height="480" role="img" aria-label="Map of the maze, with your position"></canvas>
-      <div class="pad">
-        <button class="button" data-key="2" aria-label="Turn left">←</button>
-        <button class="button" data-key="1" aria-label="Walk forward">↑</button>
-        <button class="button" data-key="3" aria-label="Turn right">→</button>
+      <div>
+        <h3 id="title"></h3>
+        <p id="guide"></p>
       </div>
-      <p id="walked" aria-live="polite"></p>
-      <p>Arrow keys work too, once the view is selected.</p>
-      <div class="arcade-link">
-        <h3>STRAND-15 Arcade</h3>
-        <p>Try this maze on either engine, mine sunstones in Sunrift, steer a snake or grow a colony in Conway’s Life.</p>
-        <a class="button" href="arcade.html">Open the arcade →</a> <a class="button plain" href="lab.html">21 more programs</a>
+      <canvas id="map" width="480" height="480" role="img" aria-label="Map of the maze, with your position, the gems and the exit"></canvas>
+      <div class="pad" id="pad"></div>
+      <form class="line" id="typed" hidden>
+        <input id="typed-move" aria-label="Move" placeholder="Move, e.g. e2e4" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button class="button">Send</button>
+      </form>
+      <div class="actions" id="keys"></div>
+      <div class="actions">
+        <button class="button" id="play">Play</button>
+        <button class="button plain" id="pause">Pause</button>
+        <button class="button plain" id="again">Restart</button>
+        <button class="button plain" id="full">Full screen</button>
       </div>
+      <div class="fields">
+        <label for="engine">Run on <select id="engine"><option value="tm">15-tape machine</option><option value="fast">Fast CPU, no tapes</option></select></label>
+        <label for="resolution" id="sizes">Resolution <select id="resolution"><option value="1">25 × 15</option><option value="2">49 × 29</option><option value="3">105 × 61</option><option value="4">209 × 121</option></select></label>
+      </div>
+      <p id="walked"></p>
+    </div>
+  </div>
+  <details>
+    <summary>Read the program, <code id="file"></code></summary>
+    <pre class="listing" id="listing" tabindex="0"></pre>
+  </details>
+</section>
+
+<section class="band tool lab" id="lab">
+  <div class="heading">
+    <h2>And 19 stranger things</h2>
+    <p>A pool of falling sand, a network that learns XOR, a small operating system, and a compiler that compiles itself. Each comes with two examples and a challenge.</p>
+  </div>
+  <div id="lab-list"></div>
+  <div class="game" id="lab-cabinet">
+    <div>
+      <div class="screen">
+        <canvas id="lab-picture" tabindex="0" role="img" hidden></canvas>
+        <pre id="lab-terminal" tabindex="0" aria-label="What the program printed"></pre>
+      </div>
+      <div class="timeline" id="lab-timeline" hidden>
+        <button class="button plain" id="lab-replay">Replay</button>
+        <input id="lab-position" type="range" min="0" value="0" aria-label="Frame">
+        <span id="lab-frame"></span>
+      </div>
+      <p class="result" id="lab-caption" aria-live="polite"></p>
+    </div>
+    <div class="side">
+      <label for="lab-program" id="lab-choose">Program <select id="lab-program"></select></label>
+      <div>
+        <h3 id="lab-title"></h3>
+        <p id="lab-mission"></p>
+      </div>
+      <p id="lab-guide"></p>
+      <div class="actions" id="lab-keys"></div>
+      <form class="line" id="lab-line" hidden>
+        <input id="lab-command" aria-label="Command" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button class="button">Send</button>
+      </form>
+      <label for="lab-sample"><span id="lab-inputLabel">Input</span> <textarea id="lab-sample" spellcheck="false" autocapitalize="off"></textarea></label>
+      <div class="actions">
+        <button class="button" id="lab-run">Run</button>
+        <button class="button plain" id="lab-example">Other example</button>
+        <button class="button plain" id="lab-pause">Pause</button>
+      </div>
+      <div class="actions" id="lab-compiler" hidden>
+        <button class="button" id="lab-execute">Run the assembly</button>
+        <button class="button plain" id="lab-self">Compile the compiler</button>
+      </div>
+      <div class="fields">
+        <label for="lab-engine">Run on <select id="lab-engine"><option value="fast">Fast CPU, no tapes</option><option value="tm">15-tape machine</option></select></label>
+      </div>
+      <p id="lab-stats"></p>
+      <p id="lab-notice" role="status"></p>
+      <details id="lab-bonus"><summary>Challenge</summary><p id="lab-challenge"></p></details>
+    </div>
+  </div>
+  <details>
+    <summary>Read the program, <code id="lab-file"></code></summary>
+    <label for="lab-show">Show <select id="lab-show"><option value="source">Source</option><option value="assembly">Assembly</option><option value="output">Raw output</option></select></label>
+    <pre class="listing" id="lab-listing" tabindex="0"></pre>
+  </details>
+</section>
+
+<section class="band tool own" id="write">
+  <div class="heading">
+    <h2>Write a program, then take it apart</h2>
+    <p>Write in the machine’s C-like language and see the assembly and the tape it becomes. Or paste assembly or a machine word, and get the program back.</p>
+  </div>
+  <div class="two">
+    <div class="side">
+      <div class="fields">
+        <label for="own-example">Start from <select id="own-example"></select></label>
+      </div>
+      <label for="own-source"><span id="own-kind">C, assembly or a machine word</span> <textarea id="own-source" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea></label>
+      <div class="actions">
+        <button class="button" id="own-compile">Compile</button>
+        <a class="button plain" href="https://github.com/thethinkmachine/strand-15/blob/main/docs/language.md">The language</a>
+      </div>
+      <p id="own-status" role="status"></p>
+    </div>
+    <div class="side">
+      <div class="actions" id="own-views" role="group" aria-label="What to show">
+        <button class="button plain" data-view="assembly">Assembly</button>
+        <button class="button plain" data-view="word">Machine word</button>
+        <button class="button plain" data-view="source">Decompiled C</button>
+      </div>
+      <pre class="listing" id="own-listing" tabindex="0" aria-label="The result"></pre>
+      <p id="own-note"></p>
+      <div class="actions">
+        <button class="button plain" id="own-copy" disabled>Copy</button>
+        <button class="button plain" id="own-edit" hidden>Edit this version</button>
+      </div>
+    </div>
+  </div>
+  <div class="two">
+    <div class="side">
+      <div class="fields">
+        <label for="own-input">Input <input id="own-input" autocomplete="off" spellcheck="false"></label>
+        <label for="own-reads">Input is <select id="own-reads"><option value="numbers">Numbers</option><option value="letters">Letters</option></select></label>
+        <label for="own-ends">When input runs out <select id="own-ends"><option value="end">Say so to the program</option><option value="wait">Wait for keys</option></select></label>
+        <label for="own-engine">Run on <select id="own-engine"><option value="fast">Fast CPU, no tapes</option><option value="tm">15-tape machine</option></select></label>
+      </div>
+      <div class="actions">
+        <button class="button" id="own-run" disabled>Run</button>
+        <button class="button plain" id="own-send" hidden>Send input</button>
+        <button class="button plain" id="own-play" hidden>Play</button>
+      </div>
+      <div class="actions" id="own-pad" hidden>
+        <button class="button plain" data-key="ArrowLeft" aria-label="Left">←</button>
+        <button class="button plain" data-key="ArrowUp" aria-label="Up">↑</button>
+        <button class="button plain" data-key="ArrowDown" aria-label="Down">↓</button>
+        <button class="button plain" data-key="ArrowRight" aria-label="Right">→</button>
+      </div>
+      <p id="own-hint" hidden></p>
+      <p id="own-stats" role="status"></p>
+    </div>
+    <div class="side">
+      <div class="fields">
+        <label for="own-writes">Show output as <select id="own-writes"><option value="auto">Whatever fits</option><option value="numbers">Numbers</option><option value="text">Text</option><option value="tiles">Tiles</option><option value="picture">Picture</option></select></label>
+        <div class="size" id="own-size" hidden>
+          <label for="own-w">Width <input id="own-w" type="number" min="1" max="1024"></label>
+          <label for="own-h">Height <input id="own-h" type="number" min="1" max="1024"></label>
+          <label for="own-more">Then <input id="own-more" type="number" min="0" max="9999" title="Words after each picture that are not pixels"></label>
+        </div>
+      </div>
+      <div class="screen" id="own-screen" tabindex="0" aria-label="Output">
+        <canvas id="own-canvas" role="img" hidden></canvas>
+        <pre id="own-output"></pre>
+      </div>
+      <div class="timeline" id="own-timeline" hidden>
+        <button class="button plain" id="own-replay">Replay</button>
+        <input id="own-position" type="range" min="0" value="0" aria-label="Frame">
+        <span id="own-frame"></span>
+      </div>
+      <p class="result" id="own-caption"></p>
     </div>
   </div>
 </section>
@@ -206,7 +364,7 @@ void main() { out(factorial(in())); }</pre></div>
       <a href="https://github.com/thethinkmachine/strand-15/blob/main/CITATION.cff">How to cite it</a></p>
     </div>
     <div>
-      <p>By <a href="https://github.com/thethinkmachine">Shreyan Chaubey</a>, with Claude as co-author of this iteration. Copyright 2026, <a href="https://github.com/thethinkmachine/strand-15/blob/main/LICENSE">Apache License 2.0</a>.</p>
+      <p>By <a href="https://github.com/thethinkmachine">Shreyan Chaubey</a> & <a href="https://github.com/claude">Claude</a>. Copyright 2026, <a href="https://github.com/thethinkmachine/strand-15/blob/main/LICENSE">Apache License 2.0</a>.</p>
     </div>
   </div>
 </footer>
@@ -215,5 +373,13 @@ void main() { out(factorial(in())); }</pre></div>
 <script src="engine.js"></script>
 <script src="studio.js"></script>
 <script src="app.js"></script>
+<script src="cpu.js"></script>
+<script src="output.js"></script>
+<script src="arcade-data.js"></script>
+<script src="arcade.js"></script>
+<script src="lab-data.js"></script>
+<script src="lab.js"></script>
+<script src="compiler-data.js"></script>
+<script src="compiler.js"></script>
 </body>
 </html>

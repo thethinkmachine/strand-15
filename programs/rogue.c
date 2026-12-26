@@ -1,6 +1,7 @@
 // Lantern Deep. WASD moves or attacks. Find gold and descend three floors.
 #width 16
-word map[240], hp, gold, floor, hero, next, turn, seed, i, j, c, d;
+word i, j, p, c, d, hero, hp, seed, next, turn, gold, floor;
+word map[240];
 word rnd(){seed=seed*25173+13849;return seed>>8;}
 void num(word n){if(n>=10)num(n/10);out('0'+n%10);}
 void level(){
@@ -20,9 +21,12 @@ void level(){
 }
 void draw(){
     if(turn)out(12);
-    for(i=0;i<240;i++){
-        out(i==hero?'@':map[i]);if(i%20==19)out(10);
+    d=map[hero];map[hero]='@';p=map;
+    for(i=12;i;i--){
+        for(j=5;j;j--){out(*p++);out(*p++);out(*p++);out(*p++);}
+        out(10);
     }
+    map[hero]=d;
     say("HP ");num(hp);say("  Gold ");num(gold);say("  Floor ");num(floor);out(10);
 }
 void main(){
@@ -50,7 +54,7 @@ void main(){
             if(j==hero)hp--;
             else if(map[j]=='.'){map[j]='G';map[i]='.';}
         }
-        for(i=21;i<219;i++)if(map[i]=='G')map[i]='g';
+        p=map+21;for(i=198;i;i--){if(*p=='G')*p='g';p++;}
         draw();
     }
     say("The lantern goes dark.\n");

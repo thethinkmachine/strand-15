@@ -104,6 +104,13 @@ word choose(word search){
     return best;
 }
 void square(word p){out('a'+(p&7));out('1'+(p>>4));}
+// Read a coordinate such as e4. 128 means it was mistyped.
+word coordinate(){
+    word p=c-'a';
+    if(p>7)return 128;
+    c=in();if(c<'1'||c>'8')return 128;
+    p+=(c-'1')*16;c=in();return p;
+}
 void draw(){
     word i,j;
     for(i=8;i;i--){
@@ -141,11 +148,12 @@ void main(){
             if(c=='?'){
                 choose(1);from=bestA;to=bestB;c=in();
             }else{
-                if(c<'a'||c>'h'){say("Expected coordinates\n");return;}
-                from=c-'a';c=in();if(c<'1'||c>'8')return;
-                from+=(c-'1')*16;c=in();if(c<'a'||c>'h')return;
-                to=c-'a';c=in();if(c<'1'||c>'8')return;
-                to+=(c-'1')*16;c=in();
+                from=coordinate();to=128;
+                if(from<128)to=coordinate();
+                if(to==128){
+                    while(c>32 && c!=EOF)c=in();
+                    say("Enter a move like e2e4\n");continue;
+                }
                 if((board[from]&7)==1 && (to<8||to>=112)){
                     if(c=='n')promotion=2;else if(c=='b')promotion=3;else if(c=='r')promotion=4;
                     if(c=='q'||promotion!=5)c=in();

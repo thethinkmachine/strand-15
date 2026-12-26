@@ -15,7 +15,7 @@ word visit(word size){
     }
     size--;node=work[size];id=node&127;sign=node>>7;t=op[id];
     a=lhs[id];b=rhs[id];
-    if(t>='a'){
+    if(t>='a' && t<='z'){
         atom=t-'a';old=names[atom];
         if(old && old!=sign+1){
             leaves++;say("Closed on ");out(t);out(10);return 1;
