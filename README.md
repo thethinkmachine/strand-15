@@ -120,6 +120,10 @@ strand15 fuzz --seconds 60        # random programs, on the machine and on the e
 
 After a change to the machine, run `strand15 image`: a test fails if the file and the source disagree.
 
+## The website
+
+[`site/`](site) is a static page that runs the machine in the browser: open `site/index.html`. Its rules and programs are in `site/data.js`, which `python scripts/build_site.py` writes. Run it after a change to the machine or the programs: a test fails if they disagree.
+
 ## AI Disclosure
 
 I conceived STRAND-15 and directed its development, from the initial single-tape prototype to the present 15-tape architecture.

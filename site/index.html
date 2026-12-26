@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>STRAND-15</title>
+<meta name="claude:search" content="The website of STRAND-15, a computer built as a 15-tape Turing machine. Visitors run the real machine in the browser: write assembly, watch all 15 tapes move, and walk through a 3D maze it draws. Also explains the design, the 43 instructions and how to install it. Marigold and crimson, with the 15 tapes moving on the first screen.">
+<meta name="description" content="A computer with registers, RAM, a stack and 43 instructions, built from nothing but a 15-tape Turing machine. Run it in your browser.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23f7b618'/%3E%3Cpath d='M0 10C10 10 20 22 32 22' stroke='%23c4122f' stroke-width='6' fill='none'/%3E%3Cpath d='M0 22C10 22 20 10 32 10' stroke='%23241238' stroke-width='6' fill='none'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;700&family=Martian+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="band hero">
+  <nav aria-label="Main">
+    <a class="name" href="#top">STRAND-15</a>
+    <div class="scroll">
+      <a href="#run">Run it</a>
+      <a href="#maze">Maze</a>
+      <a href="#how">How it works</a>
+      <a href="#instructions">Instructions</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/thethinkmachine/strand-15">GitHub</a>
+    </div>
+  </nav>
+  <div class="intro" id="top">
+    <h1>A whole computer, built as one Turing machine</h1>
+    <div>
+      <p>STRAND-15 has registers, RAM, a stack, multiplication and 43 instructions. Underneath there is only a table of 2,044 rules and 15 tapes.</p>
+      <p class="actions"><a class="button" href="#run">Run it here</a> <a class="button plain" href="#maze">Walk the maze</a></p>
+    </div>
+  </div>
+  <figure>
+    <div id="strands"><canvas role="img" aria-label="The machine's 15 tapes, full of symbols, sliding under a column of 15 reading heads while it sorts six numbers."></canvas></div>
+    <figcaption><p>The 15 tapes, and the frame where the machine reads and writes them. It is sorting 9 3 7 1 250 42.<br>Move <b id="count"></b>, doing <code id="doing"></code></p><button id="hold" class="button plain">Pause</button></figcaption>
+  </figure>
+</header>
+
+<main>
+<section class="band loom" id="run">
+  <div class="heading">
+    <h2>This is the machine</h2>
+    <p>The same rules as in the repository, running in your browser. Slow it down to follow single moves, or change the program and run your own.</p>
+  </div>
+  <div class="bench">
+    <div class="write">
+      <div class="fields">
+        <label for="program">Program <select id="program"></select></label>
+        <label for="input">Input <input id="input" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <label for="source">Assembly <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea></label>
+      <p id="note"></p>
+      <p><a id="studio" class="button plain" target="_blank" rel="noopener" href="https://github.com/thethinkmachine/strand-15/blob/main/machine/strand15.automasm">Open in AutomataStudio</a></p>
+      <p class="small" id="studio-note">Opens the whole CPU as a diagram, and copies this program for you to paste into “Word to run”.</p>
+      <p id="error" role="alert"></p>
+    </div>
+    <div class="watch">
+      <div class="controls">
+        <button id="go" class="button">Run</button>
+        <button id="move" class="button plain">One move</button>
+        <button id="instruction" class="button plain">One instruction</button>
+        <button id="restart" class="button plain">Restart</button>
+        <label for="speed">Speed <input id="speed" type="range" min="0" max="5" step="1" value="2"><output id="speed-name" for="speed"></output></label>
+      </div>
+      <dl id="facts">
+        <div><dt>Moves</dt><dd id="moves">0</dd></div>
+        <div><dt>ACC</dt><dd id="acc">0</dd></div>
+        <div><dt>X</dt><dd id="x">0</dd></div>
+        <div><dt>Y</dt><dd id="y">0</dd></div>
+        <div class="wide"><dt>Instruction</dt><dd id="now"></dd></div>
+        <div class="wide"><dt>State</dt><dd id="state"></dd></div>
+      </dl>
+      <div id="tapes" aria-label="The 15 tapes, with the heads in the middle"></div>
+      <div class="printed"><h3>Output</h3><pre id="output" tabindex="0"></pre></div>
+    </div>
+  </div>
+</section>
+
+<section class="band maze" id="maze">
+  <div class="heading">
+    <h2>It draws 3D, about five million moves at a time</h2>
+    <p>Each view is a fresh run of ray casting on the Turing machine. The colours and the map are added, but your position on the map is read from the machine’s own RAM.</p>
+  </div>
+  <div class="game">
+    <canvas id="view" tabindex="0" width="960" height="960" role="img" aria-label="First-person view of a brick maze. Use the arrow keys to walk."></canvas>
+    <div class="side">
+      <canvas id="map" width="480" height="480" role="img" aria-label="Map of the maze, with your position"></canvas>
+      <div class="pad">
+        <button class="button" data-key="2" aria-label="Turn left">←</button>
+        <button class="button" data-key="1" aria-label="Walk forward">↑</button>
+        <button class="button" data-key="3" aria-label="Turn right">→</button>
+      </div>
+      <p id="walked" aria-live="polite"></p>
+      <p>Arrow keys work too, once the view is selected.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="how">
+  <div class="heading">
+    <h2>Three ideas keep it small</h2>
+    <p>A transition reads all 15 tapes at once, so a careless design explodes. These keep all 43 instructions down to 2,044 transitions.</p>
+  </div>
+  <div class="ideas">
+    <article><h3>Every head has a place to rest</h3><p>If an idle head could be on a 0 or a 1, every rule would be needed twice; with ten idle heads, a thousand times. So each idle head waits on a marker, and a rule only mentions the tapes it uses.</p></article>
+    <article><h3>Lengths are marked, not counted</h3><p>No state knows how wide a word is or how much RAM there is. Words end at a marker, so the same machine runs 1-bit and 64-bit programs. Memory grows when an address is first used.</p></article>
+    <article><h3>A saved opcode replaces copied states</h3><p>All instructions share one unit that fetches operands. While it works, the opcode waits on top of the stack, so no state has to remember whom it is working for.</p></article>
+  </div>
+  <div class="two">
+    <div>
+      <h3>What each block of the CPU takes</h3>
+      <p>Transitions, for each block of states. Together they are the whole machine.</p>
+      <div class="bars" id="blocks"></div>
+    </div>
+    <div>
+      <h3>What <code>ADD total</code> does</h3>
+      <ol>
+        <li><b>Fetch</b> reads <code>A</code>, pushes it on the stack, and hands over to the operand unit.</li>
+        <li>The <b>operand unit</b> sees <code>@</code>, so an address follows. The memory unit copies it to the counter.</li>
+        <li>The <b>RAM head</b> is still on the word used last. The unit works out how far away the new one is, and walks there.</li>
+        <li>The word is <b>copied</b> to the operand tape, while the ACC head goes to its low bit.</li>
+        <li>The opcode is popped, and the <b>ALU</b> adds bit by bit, with the carry in its state.</li>
+        <li>The <b>carry</b> is written to the flags, and fetch reads the next opcode.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="two">
+    <div>
+      <h3>Heads walk, and that is the cost</h3>
+      <p>Moves for each instruction, on average, in the example programs. In <code>os.c</code> the RAM head goes back and forth across a 400-word array.</p>
+      <div class="bars" id="costs"></div>
+    </div>
+    <div>
+      <h3>Is it really Turing complete?</h3>
+      <p>Yes, and without the usual “given enough memory”. A program’s RAM is limited by its word size, but the data tape has no end. <code>universal.c</code> simulates any two-symbol Turing machine whose rules fit in RAM on it.</p>
+      <h3>Is it correct?</h3>
+      <p>It is tested, not proved. Random programs with every instruction and seven word sizes run on both the machine and an emulator, and their registers, flags, memory, output and tapes are compared.</p>
+      <p><a href="https://github.com/thethinkmachine/strand-15/blob/main/docs/design.md">Read the full design</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="band pink" id="instructions">
+  <div class="heading">
+    <h2>43 instructions, any word size</h2>
+    <p>Much like a MOS 6502’s. A value <i>v</i> can be a number <code>#5</code>, a variable <code>total</code>, <code>X</code>, the word X points to <code>*X</code>, or <code>Y+n</code>.</p>
+  </div>
+  <div id="set"></div>
+</section>
+
+<section class="band" id="install">
+  <div class="heading">
+    <h2>Put it on your own machine</h2>
+    <p>It needs Python 3.10 or later, and nothing else. With a C compiler installed, the Turing machine runs much faster.</p>
+  </div>
+  <div class="two">
+    <div>
+      <h3>Install</h3>
+      <div class="code"><button class="copy">Copy</button><pre tabindex="0">git clone https://github.com/thethinkmachine/strand-15
+cd strand-15
+pip install .</pre></div>
+      <h3>Run a program</h3>
+      <div class="code"><button class="copy">Copy</button><pre tabindex="0">strand15 run programs/sort.asm --input "9 3 7 1" --machine</pre></div>
+      <p>Without <code>--machine</code> it uses the emulator. The whole CPU is also one text file, <a href="https://github.com/thethinkmachine/strand-15/blob/main/machine/strand15.automasm">strand15.automasm</a>, which <a href="https://github.com/thethinkmachine/AutomataStudio">AutomataStudio</a> 4 opens.</p>
+    </div>
+    <div>
+      <h3>Or write it in C, nearly</h3>
+      <p>A small language with functions, recursion, arrays and pointers compiles to the same instructions. Save this as <code>factorial.c</code>:</p>
+      <div class="code"><button class="copy">Copy</button><pre tabindex="0">word factorial(word n) {
+  if (n &lt; 2) return 1;
+  return n * factorial(n - 1);
+}
+void main() { out(factorial(in())); }</pre></div>
+      <div class="code"><button class="copy">Copy</button><pre tabindex="0">strand15 run factorial.c --input 8 --machine</pre></div>
+      <p><a href="https://github.com/thethinkmachine/strand-15/blob/main/docs/language.md">The language</a> has a page of its own.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="band">
+  <div class="two">
+    <div>
+      <p><a href="https://github.com/thethinkmachine/strand-15">Source on GitHub</a><br>
+      <a href="https://github.com/thethinkmachine/strand-15/blob/main/docs/instructions.md">Instruction reference</a><br>
+      <a href="https://github.com/thethinkmachine/strand-15/blob/main/CITATION.cff">How to cite it</a></p>
+    </div>
+    <div>
+      <p>By <a href="https://github.com/thethinkmachine">Shreyan Chaubey</a>, with Claude as co-author of this iteration. Copyright 2026, <a href="https://github.com/thethinkmachine/strand-15/blob/main/LICENSE">Apache License 2.0</a>.</p>
+    </div>
+  </div>
+</footer>
+
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="studio.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
