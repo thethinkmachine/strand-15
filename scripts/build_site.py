@@ -53,6 +53,17 @@ def arcade_text():
     return "// Written by scripts/build_site.py. Do not edit.\nconst ARCADE = " + json.dumps(games, indent=2) + ";\n"
 
 
+def lab_text():
+    folder = ROOT / "programs/lab"
+    items = json.loads((folder / "examples.json").read_text(encoding="utf-8"))
+    for name, item in items.items():
+        path = folder / (name + (".loom" if name == "loom" else ".c"))
+        item["source"] = path.read_text(encoding="utf-8")
+        item["assembly"] = (folder / "loom.asm").read_text(encoding="utf-8") if name == "loom" else compile_source(item["source"])
+    return "// Written by scripts/build_site.py. Do not edit.\nconst LAB = " + json.dumps(items, indent=2) + ";\n"
+
+
 if __name__ == "__main__":
+    (ROOT / "site" / "lab-data.js").write_text(lab_text(), encoding="utf-8", newline="\n")
     (ROOT / "site" / "arcade-data.js").write_text(arcade_text(), encoding="utf-8", newline="\n")
     (ROOT / "site" / "data.js").write_text(text(), encoding="utf-8", newline="\n")
