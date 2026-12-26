@@ -13,7 +13,9 @@ from cpu.machine import BLANK, HALT, LEFTEND, TAPES
 
 ROOT = Path(__file__).parent.parent
 PROGRAMS = ["sort.asm", "primes.asm", "hanoi.asm", "rule110.asm", "tour.c", "universal.c", "os.c"]
-ARCADE = ["canyon.c", "trench.c", "rally.c", "tunnel.c", "marble.c", "maze.c", "sunrift.c", "snake.c", "race.c", "rogue.c", "chess.c"]
+ARCADE = [
+    "city.c", "canyon.c", "trench.c", "rally.c", "tunnel.c", "marble.c",
+    "maze.c", "sunrift.c", "snake.c", "race.c", "rogue.c", "chess.c"]
 SYMBOL = {BLANK: "_", LEFTEND: "("}  # neither is a symbol of the machine
 MOVE = {"left": "L", "right": "R", "stay": "."}
 

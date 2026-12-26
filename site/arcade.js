@@ -8,6 +8,18 @@ const LEFT = ["ArrowLeft",1,"←","Left"], RIGHT = ["ArrowRight",2,"→","Right"
 const UP = title => ["ArrowUp",4,"↑",title], DOWN = title => ["ArrowDown",8,"↓",title];
 const flight = { size: [40,30], bits: 16, words: 6, play: true, hold: true, again: 32 };
 const games = {
+  city: {
+    ...flight, title: "Grand Tape Auto VI", file: "city.c", size: [160,120], chip: true, steps: 40,
+    about: "Steal cars, lose the cops",
+    guide: "Al and Ada want to be rich. Follow the pink pin, and do as you like on the way. E gets you in and out of cars and boats. Space shoots, or robs the shop or bank next to you on foot. Q changes to the other partner, and loses you a star. F slows everyone else down. A garage resprays your car, and then nobody is looking for you.",
+    pad: [LEFT,UP("Up"),RIGHT,DOWN("Down")],
+    keys: [[" ",16,"Shoot or rob"],["e",64,"Get in or out"],["q",128,"Change partner"],["f",256,"Focus"],["n",32,"New story"]],
+    events: ["","Job done!","You took it. The owner saw you","Crunch!","The police rammed you","Shots fired at you","An alligator bit you","Hey! That was a pedestrian","Bang!",
+      "HALTED. Off to the hospital, which is not free","REJECTED. The police kept a quarter of your money","You split up","Give me the money…","You robbed it! Now run",
+      "A new colour. Nobody is looking for you","That was the big one. Tape City is yours","Delivered! +$250","Together again"],
+    jobs: ["Get into the red car (E)","Pick up your partner at the pin","Rob a 24H shop, like the one at the pin: stop there, get out (E) and hold Space","Lose the police: respray your car at the garage, or hide",
+      "Wade into the swamp and take the airboat (E). Mind the alligators","Take the boat round to the beach in the east","Rob the bank on the island","Get to the VI hotel with no stars","The story is over, but the city never halts. Deliver to the pin"]
+  },
   canyon: {
     ...flight, title: "Canyon Run", file: "canyon.c", columns: true, steps: 72,
     about: "Fly low between the pillars",
@@ -106,7 +118,7 @@ function create(id, tm, scale, seed) {
   const [w,h] = id === "sunrift" ? sizes[scale] : game.size;
   const word = program.word(id === "sunrift" ? [36,seed,scale] : id === "maze" ? [seed] : []);
   const cpu = tm ? new Machine(word,true) : new FastCPU(word,true);
-  const expected = game.board ? 0 : (w*h+game.words)*(game.bits+1);
+  const expected = game.board||game.chip ? 0 : (w*h+game.words)*(game.bits+1);
   return {id,tm,game,program,scale,seed,cpu,w,h,expected,rows:0,
     start:0,movesStart:0,offset:0,elapsed:0,paused:false,auto:false,queue:[],feed:[],frames:[],shown:0,log:"",error:""};
 }
@@ -134,7 +146,8 @@ function select(id, engine, reset=false, scale, seed) {
   $("engine").value = engine;
   $("resolution").value = s.scale;
   $("sizes").hidden = $("aim").hidden = id!=="sunrift";
-  $("map").hidden = id!=="maze";
+  $("map").hidden = id!=="maze"&&id!=="city";
+  $("map").setAttribute("aria-label", id==="city"?"Map of the city, with you, your partner, the police and the pin":"Map of the maze, with your position, the gems and the exit");
   $("play").hidden = !s.game.play;
   $("typed").hidden = !s.game.typed;
   $("typed-move").value = s.from = "";
@@ -287,6 +300,69 @@ function page(s, raw) {
   return last.raw.split("\n").slice(0,rows).join("\n")+"\n"+text;
 }
 
+// The city is made for a picture chip, like the ones in the consoles of the eighties. The program sends its
+// pictures as rectangles, once, and a palette for each time of day. After that, a frame is only where the
+// view is, which blocks are in it, and a list of what moves.
+function upload(s, raw) {
+  const words=raw.slice(0,-1).split(";").map(v=>parseInt(v,2));
+  let at=1;
+  if(words[0]===1){
+    s.pictures=Array.from({length:words[at++]},(_,n)=>{
+      const size=n<16?64:16, cells=new Uint8Array(size*size);
+      for(let count=words[at++]; count; count--){
+        const place=words[at++], shape=words[at++], colour=place>>12|shape>>12<<4;
+        const x=place&63, y=place>>6&63, w=(shape&63)+1, h=(shape>>6&63)+1;
+        for(let v=y;v<y+h;v++)cells.fill(colour,v*size+x,v*size+x+w);
+      }
+      return cells;
+    });
+    s.city=words.slice(at,at+=256);
+  }
+  if(words[0]){
+    s.palette=new Uint8ClampedArray(4*128);
+    for(let i=1;i<=66;i++)s.palette.set(rgb565(words[at++]),4*i);
+  }
+  return {raw, words:words.slice(at), palette:s.palette};
+}
+function compose(s, {words,palette}, ctx) {
+  const image=ctx.createImageData(s.w,s.h), [left,top]=words, blocks=words.slice(2,14);
+  const dot=(x,y,colour)=>{ for(let i=0;i<4;i++)image.data[4*(y*s.w+x)+i]=palette[4*colour+i]; };
+  for(let y=0;y<s.h;y++)for(let x=0;x<s.w;x++){
+    const u=x+left%64, v=y+top%64;
+    dot(x,y,s.pictures[blocks[(v>>6)*4+(u>>6)]][v%64*64+u%64]);
+  }
+  let at=14;
+  for(;words[at];at+=3){
+    // x and y are those of the middle, and 64 too high
+    const x=words[at]-72, y=words[at+1]-72, what=words[at+2], cells=s.pictures[16+what%32];
+    for(let v=0;v<16;v++)for(let u=0;u<16;u++){
+      const colour=cells[(what&64?15-v:v)*16+(what&32?15-u:u)];
+      if(colour&&x+u>=0&&x+u<s.w&&y+v>=0&&y+v<s.h)dot(x+u,y+v,colour===127?what>>7:colour);
+    }
+  }
+  ctx.putImageData(image,0,0);
+  return words.slice(at+1);
+}
+function town(s, [money,stars,health,focus,job,event,x,y,target,who,together,followers,vehicle,time,px,py,...police]) {
+  const map=$("map").getContext("2d");
+  const colours=["#18a8c8","#ffe0a0","#3a7058","#54ac54",...Array(4).fill("#8a7f9c"),"#ff3090","#ff9030","#50ff90","#ffffff","#18a8c8","#8a7f9c"];
+  const box=(colour,x,y,w,h=w)=>{ map.fillStyle=colour; map.fillRect(x,y,w,h); };
+  // 30 dots a block, which is 32 steps
+  s.city.forEach((block,i)=>{
+    const u=i%16*30, v=(i>>4)*30;
+    if(block<3)return box(colours[block],u,v,30);
+    box("#4d4a5c",u,v,30,block===12?10:30);
+    if(block===12)box(colours[0],u,v+10,30,20); else box(colours[block],u+10,v+10,20);
+  });
+  const mark=(colour,x,y,size)=>{ box("#201830",x*30/32-size-3,y*30/32-size-3,2*size+6); box(colour,x*30/32-size,y*30/32-size,2*size); };
+  mark("#ff3090",target%16*32+20,(target>>4)*32+20,9);
+  if(!together)mark(who?"#20d0c0":"#ff50a0",px,py,6);
+  for(let i=0;i<4;i+=2)if(police[i])mark("#4060ff",police[i],police[i+1],6);
+  mark("white",x,y,8);
+  s.log=s.game.jobs[job]+(event?" · "+s.game.events[event]:"")+" · $"+comma(10*money)+" · "+(stars?stars+(stars>1?" stars":" star")+" · ":"")+
+    "Health "+health+" · Focus "+focus+" · "+(who?"Ada":"Al")+(together?" and "+(who?"Al":"Ada"):"")+" · "+comma(followers)+" followers";
+}
+
 function picture(s, words, ctx) {
   const count=s.w*s.h, image=ctx.createImageData(s.w,s.h);
   for(let i=0;i<count;i++){
@@ -301,7 +377,9 @@ function picture(s, words, ctx) {
   if(s.cell===1)ctx.putImageData(image,0,0);
 }
 
-function paint(s, {raw,cells}) {
+function paint(s, frame) {
+  const {raw,cells}=frame;
+  if (s.game.chip) { town(s,compose(s,frame,ctx)); return; }
   if (s.game.board) {
     s.log=s.game.board(ctx,raw.split("\n"),s.from).filter(Boolean).join(" · ").replaceAll("  "," · ")+
       (s.cpu.status==="halted"&&s.shown===s.frames.length-1?" · Press N to play again":"");
@@ -398,9 +476,9 @@ channel.port1.onmessage=event=>{
     }
     if(!waiting(s)&&cpu.status!=="halted")throw Error("Machine "+cpu.status);
     const raw=s.tm?cpu.read(TAPE.OUTPUT,s.offset,outputEnd(s)):cpu.output.slice(s.offset);
-    if(!s.game.board&&raw.length!==s.expected)throw Error("Unexpected frame length "+raw.length);
+    if(s.expected&&raw.length!==s.expected)throw Error("Unexpected frame length "+raw.length);
     // Walking into a wall of the cave prints nothing
-    if(raw)keep(s,s.game.board?{raw:page(s,raw)}:{raw,cells:s.id==="maze"?walls(s):null});
+    if(raw)keep(s,s.game.board?{raw:page(s,raw)}:s.game.chip?upload(s,raw):{raw,cells:s.id==="maze"?walls(s):null});
     if(!waiting(s)){s.auto=false;s.queue.length=0;}
     refresh();
     if(s.auto&&s.game.hold){
@@ -473,6 +551,11 @@ for(const [id,game] of Object.entries(games)){
   $("games").append(card);
 }
 // The pictures on the cards are the games' own first frames, from the fast engine.
+function draw(s, canvas) {
+  const to=canvas.getContext("2d");
+  if(s.game.chip)compose(s,upload(s,s.cpu.output),to);
+  else picture(s,s.cpu.output.split(";",s.w*s.h).map(v=>parseInt(v,2)),to);
+}
 const later=window.requestIdleCallback??(f=>setTimeout(f,200));
 function thumbnails(){
   for(const card of $("games").children){
@@ -481,11 +564,11 @@ function thumbnails(){
     shape(s,canvas);
     if(s.id==="chess")canvas.style.objectPosition="top";
     if(s.game.board)s.game.board(canvas.getContext("2d"),letters(s.cpu.output).split("\n"));
-    else picture(s,s.cpu.output.split(";",s.w*s.h).map(v=>parseInt(v,2)),canvas.getContext("2d"));
+    else draw(s,canvas);
     if(s.game.steps)later(()=>{
       // A view from further on says more about these than an empty start
       for(let i=0;i<s.game.steps;i++){ s.cpu.output=""; s.cpu.feed(0); s.cpu.run(1e7); }
-      picture(s,s.cpu.output.split(";",s.w*s.h).map(v=>parseInt(v,2)),canvas.getContext("2d"));
+      draw(s,canvas);
     });
   }
 }
@@ -564,7 +647,7 @@ function route(){
 // Lay everything out now, so that links further down the page land in the right place. But draw
 // nothing on the tapes until the arcade is near the screen, and play nothing once it is gone.
 thumbnails();
-select("canyon","tm");
+select("city","tm");
 new IntersectionObserver(entries=>{
   near=entries.at(-1).isIntersecting;
   if(near){ if(active(current)&&!current.paused){cancel();schedule()} }

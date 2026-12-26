@@ -43,6 +43,16 @@ def test_flights():
     subprocess.run(["node", "scripts/check_arcade.cjs", "--quick"], cwd=ROOT, check=True)
 
 
+@pytest.mark.skipif(not shutil.which("node"), reason="JavaScript tests need Node")
+def test_city_story():
+    subprocess.run(["node", "scripts/play_city.cjs"], cwd=ROOT, check=True)
+
+
+def test_city_pictures():
+    draw = runpy.run_path(str(ROOT / "scripts/draw_city.py"))
+    assert draw["table"]() in (ROOT / "programs/city.c").read_text(encoding="utf-8")
+
+
 def test_trench_fire():
     def score(keys):
         return max(turn[1200] for turn in frames("trench", keys, 1206))
