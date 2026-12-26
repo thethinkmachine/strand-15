@@ -75,6 +75,12 @@ def compile_source(source):
     return Compiler(source).program()
 
 
+def compile_with_lines(source):
+    """The assembly, and for each of its lines the source line it came from, or 0 for the runtime."""
+    compiler = Compiler(source)
+    return compiler.program(), compiler.origins
+
+
 def unescape(literal):
     return re.sub(r"\\(.)", lambda m: ESCAPES.get(m[1], m[1]), literal[1:-1], flags=re.DOTALL)
 
@@ -256,6 +262,7 @@ class Compiler(Parser):
     def __init__(self, source):
         super().__init__(source)
         self.out = []
+        self.line, self.lines = 0, []  # the source line being compiled, and the one behind each line of out
         self.label_count = 0
         self.globals = {}  # name: (assembly name, is it an array)
         self.declarations, self.initial = [], []
@@ -268,14 +275,18 @@ class Compiler(Parser):
     # --- writing assembly
 
     def emit(self, instruction, operand=""):
-        self.out.append(f"        {instruction} {operand}".rstrip())
+        self.write(f"        {instruction} {operand}".rstrip())
+
+    def write(self, line):
+        self.out.append(line)
+        self.lines.append(self.line)
 
     def new_label(self):
         self.label_count += 1
         return f"L{self.label_count}"
 
     def label(self, label):
-        self.out.append(f"{label}:")
+        self.write(f"{label}:")
 
     # --- names
 
@@ -565,6 +576,11 @@ class Compiler(Parser):
         self.in_use = in_use  # the next block can have the room
 
     def statement(self):
+        before, self.line = self.line, self.tokens[self.position][2]
+        self.one_statement()
+        self.line = before
+
+    def one_statement(self):
         if self.accept(";"):
             return
         if self.accept("{"):
@@ -693,12 +709,14 @@ class Compiler(Parser):
                 raise CompileError(f"line {line}: {name} takes {self.functions[name]} arguments, not {count}")
         if self.functions.get("main") != 0:
             raise CompileError("there has to be a function main, with no arguments")
-        return "\n".join(self.opening() + self.out) + "\n"
+        opening = self.opening()
+        self.origins = [line for _, line in opening] + self.lines
+        return "\n".join([text for text, _ in opening] + self.out) + "\n"
 
     def define(self, name):
         if self.functions[name] is not None:
             self.error(f"{name} is defined twice")
-        self.function = name
+        self.function, self.line = name, self.tokens[self.position][2]
         self.scopes = [{}]
         self.in_use = self.frame = self.most_arguments = 0
         parameters = 0
@@ -715,6 +733,7 @@ class Compiler(Parser):
         self.label(f"f_{name}")
         self.expect("{")
         self.block()
+        self.line = self.tokens[self.position - 1][2]
         if self.out[-1].strip() != "RET":
             self.emit("RET")
         self.scopes = []
@@ -723,6 +742,7 @@ class Compiler(Parser):
 
     def global_variables(self, name):
         while True:
+            line = self.tokens[self.position - 1][2]
             if name in self.globals:
                 self.error(f"{name} is declared twice")
             place = "g_" + name
@@ -732,13 +752,13 @@ class Compiler(Parser):
                 values = self.initial_values() if self.accept("=") else []
                 self.globals[name] = (place, True)
                 self.declarations.append(f".array {place} {size or len(values)}")
-                self.initial += [(place, i, v) for i, v in enumerate(values) if v]
+                self.initial += [(place, i, v, line) for i, v in enumerate(values) if v]
             else:
                 value = self.constant() if self.accept("=") else 0
                 self.globals[name] = (place, False)
                 self.declarations.append(f".var {place}")
                 if value:
-                    self.initial.append((place, None, value))
+                    self.initial.append((place, None, value, line))
             if not self.accept(","):
                 break
             name = self.name()
@@ -756,23 +776,23 @@ class Compiler(Parser):
         return values
 
     def opening(self):
-        """Declarations, the globals' first values, the call of main, and the runtime."""
+        """Declarations, the globals' first values, the call of main, and the runtime, each with its source line."""
         lines = [f".width {self.width}", ".var T S"]
         if "divide" in self.uses:
             lines.append(".var DIVN DIVD DIVR DIVI")
-        lines += self.declarations + [".var FRAMES"]
+        lines = [(text, 0) for text in lines + self.declarations + [".var FRAMES"]]
         next_element = None
-        for place, i, value in self.initial:
+        for place, i, value, line in self.initial:
             if i is None:
-                lines += [f"        LDA #{value}", f"        STA {place}"]
+                lines += [(f"        LDA #{value}", line), (f"        STA {place}", line)]
                 continue
             if (place, i) != next_element:
-                lines += [f"        LDA #{place}", f"        ADD #{i}", "        TAX"]
-            lines += [f"        LDA #{value}", "        STA *X", "        INX"]
+                lines += [(f"        LDA #{place}", line), (f"        ADD #{i}", line), ("        TAX", line)]
+            lines += [(f"        LDA #{value}", line), ("        STA *X", line), ("        INX", line)]
             next_element = (place, i + 1)
-        lines += ["        ADY #FRAMES", "        CALL f_main", "        HLT"]
+        runtime = ["        ADY #FRAMES", "        CALL f_main", "        HLT"]
         if "divide" in self.uses:
-            lines += DIVIDE.format(width=self.width).split("\n")
+            runtime += DIVIDE.format(width=self.width).split("\n")
         if "run" in self.uses:
-            lines.append("loaded: LOAD END")
-        return lines
+            runtime.append("loaded: LOAD END")
+        return lines + [(text, 0) for text in runtime]

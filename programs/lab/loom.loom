@@ -1,0 +1,71 @@
+@D
+v #7;& #48;+ .
+;
+@N
+n >>> >>> >>> >>> :v D
+n >>> >>> >>> :v D
+n >>> >>> :v D
+n >>> :v D
+n :v D
+;
+@B
+d #256;- [ "ERROR nesting|" $ ]
+i #1;+ :i
+i d %
+d #1;+ :d
+i :n
+;
+@E
+d [ "ERROR extra closer|" $ ]
+d #1;- :d
+d ^ :n
+;
+@O
+"POP|TAX|POP|"
+;
+@P
+" X|PUSH|"
+;
+@M
+".width 16|.var va vb vc vd ve vf vg vh vi vj vk vl vm vn vo vp vq vr vs vt vu vv vw vx vy vz|.array buf 256|JMP fnM|"
+{
+? :c
+c #64;- [ "fn" ? . ":|" ]
+c #59;- [ "RET|" ]
+c #36;- [ "HLT|" ]
+c #35;- [
+ "LDA #"
+ { ? :t t [ "ERROR literal|" $ ] t #59;- :u u [ #1; :b ] b [ t . ] #0; :b u } "|PUSH|"
+]
+c #34;- [
+ { ? :t t [ "ERROR string|" $ ]
+   t #34;- :u
+   u [ #1; :b ]
+   b [ t #124;- :w
+       w [ "LDA #10|OUT|" #1; :b ]
+       b [ "LDA #'" t . "'|OUT|" ]
+   ]
+   #0; :b
+   u }
+]
+c #58;- [ "POP|STA v" ? . "|" ]
+c #43;- [ O "ADD" P ]
+c #45;- [ O "SUB" P ]
+c #42;- [ O "MUL" P ]
+c #38;- [ O "AND" P ]
+c #62;- [ "POP|SHR|PUSH|" ]
+c #63;- [ "LDA #0|IN|PUSH|" ]
+c #46;- [ "POP|OUT|" ]
+c #94;- [ "POP|ADD #buf|TAX|LDA *X|PUSH|" ]
+c #37;- [ "POP|ADD #buf|TAX|POP|STA *X|" ]
+c #91;- [ B "POP|CMP #0|BNE L" N "|" ]
+c #123;- [ B "L" N ":|" ]
+c #93;- [ E "L" N ":|" ]
+c #125;- [ E "POP|CMP #0|BNE L" N "|" ]
+c #96;& #96;- [ c #31;& [ #1; :b ] c #123;- [ #1; :b ] c #125;- [ #1; :b ]
+ b [ "LDA v" c . "|PUSH|" ] #0; :b ]
+c #96;& #64;- [ c #64;- [ #1; :b ] c #91;- [ #1; :b ] c #93;- [ #1; :b ] c #94;- [ #1; :b ]
+ b [ "CALL fn" c . "|" ] #0; :b ]
+c
+}
+d [ $ ] "ERROR unclosed block|" $
