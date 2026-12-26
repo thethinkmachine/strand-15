@@ -673,6 +673,8 @@ class Decompiler:
             i += 3
         if [name for name, _ in code[i:i + 3]] != ["ADY", "CALL", "HLT"] or code[i][1][0] != "#":
             raise Mismatch
+        # Nothing else can begin inside an array whose values are known
+        self.inside = {base + i for base, v in self.values.items() if isinstance(v, dict) for i in range(1, max(v) + 1)}
         self.end_of_globals, self.main = int(code[i][1][1:]) & self.mask, code[i + 1][1]
         i += 3
         self.runtime = {"divide": None, "run": None, "globals": 2}
@@ -771,7 +773,7 @@ class Decompiler:
     def is_global(self, n):
         if self.known:
             return n in self.known["globals"]
-        return self.runtime["globals"] <= n < self.end_of_globals
+        return self.runtime["globals"] <= n < self.end_of_globals and n not in self.inside
 
     def addresses(self, body, bodies):
         """Numbers that can only be addresses, from the way they are used"""
