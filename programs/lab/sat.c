@@ -23,7 +23,8 @@ word solve(word pos,word neg){
     while(1){
         changed=0;choice=0;
         for(i=0;i<m;i++){
-            if((yes[i]&pos)||(no[i]&neg))continue;
+            // A clause holding both x and NOT x is always satisfied.
+            if((yes[i]&pos)||(no[i]&neg)||(yes[i]&no[i]))continue;
             unbound=(yes[i]|no[i])&~(pos|neg);
             if(!unbound)return 0;
             bit=unbound&-unbound;

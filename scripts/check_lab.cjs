@@ -10,7 +10,7 @@ const {LAB, Machine, FastCPU, TAPE, assemble} = vm.runInNewContext(src + "\n({LA
 const args = process.argv.slice(2);
 const names = args.filter(arg => !arg.startsWith("--"));
 const tapes = args.includes("--tapes");
-assert.equal(Object.keys(LAB).length,21);
+assert.equal(Object.keys(LAB).length,19);
 for (const name of names.length ? names : Object.keys(LAB)) {
   const item = LAB[name], program = assemble(item.assembly);
   for (const text of [item.sample,item.alt]) {
@@ -36,17 +36,4 @@ for (const name of names.length ? names : Object.keys(LAB)) {
       console.log(name,fast.instructions,"instructions",tm.steps,"moves");
     } else if (!tapes) console.log(name,fast.status,fast.instructions);
   }
-}
-
-// A clean finish must require steering, and be attainable at speed.
-if (!names.length || names.includes("race")) {
-  const program = assemble(LAB.race.assembly);
-  function drive(keys) {
-    const cpu = new FastCPU(program.word([...keys].map(c => c.charCodeAt(0))), true);
-    cpu.run(10000000);
-    assert.equal(cpu.status, "halted");
-    return cpu.output.replace(/([01]+);/g, (_, v) => String.fromCharCode(parseInt(v, 2)));
-  }
-  assert.match(drive(".".repeat(96)), /Wrecked/);
-  assert.match(drive("wdwaawwwwddwaawwwddwaawwww"), /Turn 26  Dist 96  Speed 4  Hull 4\nFinish!/);
 }
