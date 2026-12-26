@@ -52,6 +52,52 @@ const RULES = (() => {
 const stateNumber = name => STRAND.states.findIndex(([state]) => state === name);
 const HALT = stateNumber("HALT"), FETCH = stateNumber("fetch"), READ = stateNumber("read");
 
+// Compile two frequently visited pairs of memory states. Specialization
+// is enabled only if the rules below exist with these exact effects.
+// Each iteration still executes one transition; no run lengths or jumps.
+function seekTable(scanName, countName, dir, carryBit, stopBit) {
+  const scan = stateNumber(scanName), count = stateNumber(countName);
+  if (scan < 0 || count < 0) return null;
+  const rows = STRAND.rules.map(line => line.split(" "));
+  const R = TAPE.RAM, S = TAPE.SCRATCH;
+  const fixed = text => [...text].filter((_, t) => t !== R && t !== S).join("");
+  let context;
+  for (const [from, , read] of rows) {
+    if (+from !== scan && +from !== count) continue;
+    context ??= fixed(read);
+    if (fixed(read) !== context) return null;
+  }
+  const step = dir > 0 ? "R" : "L";
+  function find(from, next, ram, scratch, dr, ds, value = scratch) {
+    return rows.findIndex(([src, dst, read, write, move]) =>
+      +src === from && +dst === next && read[R] === ram && read[S] === scratch &&
+      write[R] === ram && write[S] === value && move[R] === dr && move[S] === ds &&
+      fixed(write) === context && !/[LR]/.test(fixed(move)));
+  }
+  const rules = {
+    zero: find(scan, scan, "0", "(", step, "."),
+    one: find(scan, scan, "1", "(", step, "."),
+    separator: find(scan, count, ",", "(", ".", "R"),
+    rewindZero: find(scan, scan, "0", carryBit, step, "L"),
+    rewindOne: find(scan, scan, "1", carryBit, step, "L"),
+    rewindComma: find(scan, scan, ",", carryBit, ".", "L"),
+    rewindBlank: dir > 0 ? find(scan, scan, "_", carryBit, ".", "L") : null,
+    flip: find(count, count, ",", stopBit, ".", "R", carryBit),
+    finish: find(count, scan, ",", carryBit, step, "L", stopBit),
+  };
+  if (Object.values(rules).some(r => r < 0)) return null;
+  return { scan, count, dir, carry: RULES.codes[carryBit], stop: RULES.codes[stopBit], ...rules };
+}
+const seeks = [];
+for (const table of [seekTable("step ahead", "ahead", 1, "1", "0"),
+                     seekTable("step back", "count up to 0", -1, "0", "1")]) {
+  if (table) seeks[table.scan] = seeks[table.count] = table;
+}
+
+// Optional per-frame totals count the source state of each transition.
+const UNITS = [...new Set(STRAND.states.map(([, unit]) => unit))];
+const UNIT = Uint8Array.from(STRAND.states, ([, unit]) => UNITS.indexOf(unit));
+
 class Machine {
   // With `waits`, an empty input tape makes the run pause until feed() is called, as if someone
   // were still writing on the tape. Without it, the program finds that there is no more input.
@@ -83,7 +129,7 @@ class Machine {
   }
 
   // Make up to `max` moves, or stop on arriving in the state `until`.
-  run(max, until = -1) {
+  run(max, until = -1, costs = null) {
     const { symA, symB, stateA, stateB, mask, keyA, keyB, slot, to, first, tape: which, write, move } = RULES;
     const { tape, head } = this, input = this.waits ? READ : -1;
     let { a, b, state, last } = this, left = max, status = "ready";
@@ -95,6 +141,65 @@ class Machine {
       let i = ka & mask, r;
       while ((r = slot[i]) >= 0 && (keyA[i] !== ka || keyB[i] !== kb)) i = i + 1 & mask;
       if (r < 0) { status = "stuck"; break; }
+      // Entry through the full rule lookup validates the 13 stationary
+      // heads. Only the two moving heads need dispatch inside this loop.
+      const q = seeks[state];
+      if (q && until === -1 && (!costs || UNIT[q.scan] === UNIT[q.count])) {
+        const ram = tape[TAPE.RAM], scratch = tape[TAPE.SCRATCH];
+        let x = head[TAPE.RAM], y = head[TAPE.SCRATCH];
+        const oldR = ram[x], oldS = scratch[y], before = left;
+        const { scan, count, dir, carry, stop, zero, one } = q;
+        const c0 = RULES.codes["0"], c1 = RULES.codes["1"], end = RULES.codes[LEFTEND], comma = RULES.codes[","];
+        while (left > 0 && x > 0 && x < ram.length - 1 && y < scratch.length - 1) {
+          const s = scratch[y];
+          if (state === scan && s === end) {
+            // Both bit rules preserve the cell and state. Read each symbol,
+            // select its rule and move one cell, even on long runs of zeroes.
+            const boundary = dir > 0 ? ram.length - 1 : 0;
+            while (left > 0 && x !== boundary) {
+              const bit = ram[x];
+              if (bit === c0) last = zero;
+              else if (bit === c1) last = one;
+              else break;
+              x += dir;
+              left--;
+            }
+            if (!left || ram[x] !== comma || x === boundary) break;
+            last = q.separator;
+            state = count;
+            y++;
+          } else if (state === scan && s === carry && y > 0) {
+            if (ram[x] === c0) { last = q.rewindZero; x += dir; }
+            else if (ram[x] === c1) { last = q.rewindOne; x += dir; }
+            else if (ram[x] === comma) last = q.rewindComma;
+            else if (ram[x] === 0 && q.rewindBlank !== null) last = q.rewindBlank;
+            else break;
+            y--;
+          } else if (state === count && ram[x] === comma) {
+            if (s === stop) {
+              last = q.flip;
+              scratch[y++] = carry;
+            } else if (s === carry && y > 0) {
+              last = q.finish;
+              scratch[y--] = stop;
+              x += dir;
+              state = scan;
+            } else break;
+          } else break;
+          left--;
+        }
+        if (before !== left) {
+          if (costs) costs[UNIT[q.scan]] += before - left;
+          head[TAPE.RAM] = x;
+          head[TAPE.SCRATCH] = y;
+          // Refresh the general dispatch keys when it takes over again.
+          const rx = TAPE.RAM << 7, sy = TAPE.SCRATCH << 7;
+          a ^= symA[rx + oldR] ^ symA[rx + ram[x]] ^ symA[sy + oldS] ^ symA[sy + scratch[y]];
+          b ^= symB[rx + oldR] ^ symB[rx + ram[x]] ^ symB[sy + oldS] ^ symB[sy + scratch[y]];
+          continue;
+        }
+      }
+      if (costs) costs[UNIT[state]]++;
       if (state === FETCH) this.instructions++;
       for (let j = first[r], end = first[r + 1]; j < end; j++) {
         const t = which[j], row = t << 7;

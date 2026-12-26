@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Arcade · STRAND-15</title>
+<meta name="description" content="Play four games on STRAND-15. Compare a 15-tape Turing machine with an instruction-level emulator and inspect the running programs.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23f7b618'/%3E%3Cpath d='M0 10C10 10 20 22 32 22' stroke='%23c4122f' stroke-width='6' fill='none'/%3E%3Cpath d='M0 22C10 22 20 10 32 10' stroke='%23241238' stroke-width='6' fill='none'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;700&family=Martian+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="arcade.css">
+</head>
+<body>
+<header class="band hero">
+  <nav aria-label="Main">
+    <a class="name" href="index.html">STRAND-15</a>
+    <div class="scroll">
+      <a href="index.html#run">Run it</a>
+      <a href="#inside">Inside the machine</a>
+      <a href="#benchmarks">Benchmarks</a>
+      <a href="https://github.com/thethinkmachine/strand-15">GitHub</a>
+    </div>
+  </nav>
+  <div class="pick">
+    <h1>Arcade</h1>
+    <div class="actions" aria-label="Choose a game" role="group">
+      <a class="button plain" href="#maze">3D Maze</a>
+      <a class="button plain" href="#sunrift">Sunrift</a>
+      <a class="button plain" href="#snake">Snake</a>
+      <a class="button plain" href="#life">Conway’s Life</a>
+    </div>
+  </div>
+</header>
+<main>
+<section class="band maze" id="play" aria-label="Game">
+  <div class="cabinet">
+    <div class="display">
+      <div id="screen">
+        <canvas id="view" tabindex="0" width="960" height="960" role="img" aria-label="Game display"></canvas>
+        <div id="aim" hidden></div>
+        <div id="loading" hidden></div>
+      </div>
+      <div class="strip">
+        <span id="result" aria-live="polite"></span>
+        <button id="full" class="button plain">Full screen</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h2 id="title"></h2>
+      <p id="guide"></p>
+      <div class="actions" role="group" aria-label="Execution engine">
+        <button id="tm" class="button">15-tape machine</button>
+        <button id="fast" class="button plain">Fast CPU</button>
+      </div>
+      <div id="explanation"></div>
+      <div id="options" hidden>
+        <label>Resolution <select id="resolution">
+          <option value="1">25 × 15</option><option value="2">49 × 29</option>
+          <option value="3">105 × 61</option><option value="4">209 × 121</option>
+        </select></label>
+        <button class="button plain" id="island">New island</button>
+        <span>Changing resolution restarts the island.</span>
+      </div>
+      <canvas id="map" width="480" height="480" role="img" aria-label="Maze map and current position"></canvas>
+      <div class="actions" id="keys"></div>
+      <div class="actions">
+        <button class="button" id="auto" hidden>Play</button>
+        <button class="button plain" id="pause">Pause</button>
+        <button class="button plain" id="reset">Restart</button>
+      </div>
+      <div class="readout">
+        <p id="phase"></p>
+        <progress id="progress" max="1" value="0" aria-label="Frame progress"></progress>
+        <dl>
+          <div><dt>Instructions</dt><dd id="instructions"></dd></div>
+          <div><dt>Tape moves</dt><dd id="moves"></dd></div>
+          <div><dt>Frame time</dt><dd id="elapsed"></dd></div>
+          <div><dt id="rateLabel">Moves/s</dt><dd id="rate"></dd></div>
+        </dl>
+      </div>
+      <a href="#inside">View source and machine state ↓</a>
+    </div>
+  </div>
+</section>
+<section class="band loom" id="inside">
+  <div class="heading">
+    <h2>Inside the machine</h2>
+    <p>Both engines read the same assembled program. The maze prints characters. The other games send a colour for each pixel. Each has its own session. Switch back to pick up where you left off.</p>
+  </div>
+  <div class="two">
+    <div>
+      <div class="strip"><h3 id="filename"></h3><button class="button plain" id="asm">Show assembly</button></div>
+      <pre id="source" tabindex="0"></pre>
+    </div>
+    <div>
+      <h3 id="mode"></h3>
+      <p id="details" class="small"></p>
+      <div id="tapes"></div>
+      <p id="state"></p>
+      <details id="cost"><summary>Moves by CPU unit this frame</summary><div id="units"></div></details>
+    </div>
+  </div>
+</section>
+<section class="band" id="benchmarks">
+  <div class="heading">
+    <h2>The cost of one frame</h2>
+    <p>These counts are for the opening frames at the sizes shown. Both engines produced identical output. Timings above measure active execution on your device.</p>
+  </div>
+  <div class="scroll"><table>
+    <thead><tr><th>Game</th><th>Display</th><th>Word size</th><th>CPU instructions</th><th>TM moves</th></tr></thead>
+    <tbody id="numbers"></tbody>
+  </table></div>
+  <p class="note">The CPU count includes completed instructions. The Turing machine also fetches the next input instruction before it waits for a key.</p>
+</section>
+</main>
+<footer class="band"><a href="index.html">← Back to STRAND-15</a> · By <a href="https://github.com/thethinkmachine">Shreyan Chaubey</a></footer>
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="cpu.js"></script>
+<script src="arcade-data.js"></script>
+<script src="arcade.js"></script>
+</body>
+</html>

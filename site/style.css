@@ -134,3 +134,10 @@ footer a { color: inherit }
   .tape { grid-template-columns: 72px minmax(0, 1fr) }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }
+
+.arcade-link { max-width: 340px; margin-top: 10px; padding-top: 20px; border-top: 1px solid #ffffff70 }
+.arcade-link .button { margin-top: 14px }
+@media (max-width: 720px) {
+  .side > p:last-of-type { display: none }
+  .arcade-link { grid-column: 1 / -1; max-width: none }
+}
