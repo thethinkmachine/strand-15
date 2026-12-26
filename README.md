@@ -18,6 +18,8 @@ A CPU built as a multi-tape Turing machine. It has registers, RAM, a stack, mult
 
 ## Try it
 
+Open [the program lab](docs/lab.md) for 21 experiments, including a chess opponent, a learning maze, a tape filesystem and a compiler that compiles itself. Open `site/lab.html` in your browser to run them locally. Each has two examples and a choice of CPU or full Turing machine execution.
+
 It needs Python 3.10 or later, and nothing else. With a C compiler installed, the Turing machine runs much faster.
 
 ```sh

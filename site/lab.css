@@ -1,0 +1,42 @@
+[hidden]{display:none!important}
+.hero{min-height:0;padding-bottom:26px}
+.pick,.choose,#timeline,#line{display:flex;align-items:center;gap:10px}
+.pick{justify-content:space-between;flex-wrap:wrap;margin-top:12px}
+.choose select{font-weight:bold;font-size:17px;color:white;margin:0;min-width:0;background:var(--plum)}
+.maze{padding-block:clamp(24px,3vw,44px)}
+.stage{display:grid;grid-template-columns:1.42fr 1fr;gap:clamp(20px,4vw,54px);align-items:start}
+.deck,#monitor{display:grid;gap:13px}
+.deck h3,.deck p{margin:0}
+#group,#stats{font:600 13px/1.7 var(--mono)}
+#guide{font-size:16px;line-height:1.45}
+#stats{padding:11px 14px;background:var(--plum);color:var(--marigold);border-radius:4px}
+#notice:empty,#caption:empty,#keys:empty{display:none}
+#notice,#caption{font-weight:700}
+#inputLabel{margin-bottom:-9px}
+#sample,#command{color:white;border:0;border-radius:4px;background:var(--plum);padding:11px 14px;margin:0;width:100%;font:14px/1.5 var(--mono)}
+#sample{min-height:80px;height:95px}
+.display{background:#17102a;overflow:hidden}
+#picture{width:100%;height:auto;display:block;image-rendering:pixelated}
+#terminal{min-height:340px;max-height:540px;padding:22px;font:clamp(13px,1.16vw,18px)/1.55 var(--mono);color:#ffe7a7;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto}
+#terminal.grid{white-space:pre;font:clamp(11px,1.34vw,19px)/1.28 var(--mono);text-align:center}
+#timeline input{flex:1;accent-color:var(--marigold)}
+#keys{gap:6px}
+#keys button{padding-inline:12px}
+#list{display:grid;grid-template-columns:repeat(3,1fr);gap:36px 48px}
+#list a{display:block;padding-block:8px;border-bottom:1px solid var(--pink);font-weight:500;text-decoration:none}
+#list a:hover{text-decoration:underline}
+#listing{overflow:auto;height:445px;padding:16px;background:#3a2352;margin-block:18px}
+.loom a{color:var(--marigold)}
+#bonus summary{cursor:pointer;font-weight:700;width:fit-content}
+#challenge{font-size:16px;line-height:1.45;padding:10px 0 0 15px;border-left:2px solid var(--marigold);margin-top:8px}
+#surprise{background:none;border:0;font:inherit;font-weight:700;color:inherit;text-decoration:underline;cursor:pointer;padding:0}
+@media(max-width:860px){
+  .stage{grid-template-columns:1fr}
+  #list{grid-template-columns:1fr 1fr;gap:28px}
+  #terminal{min-height:180px;max-height:380px}
+  #sample,#command{font-size:16px}
+  #terminal.grid{font-size:clamp(10px,3.2vw,18px);padding:12px 4px}
+  #keys button,.deck .button,.choose .button{padding-inline:10px}
+  .choose{width:100%}
+}
+@media(max-width:520px){#list{grid-template-columns:1fr}.choose select{font-size:15px}.choose{gap:4px}}
