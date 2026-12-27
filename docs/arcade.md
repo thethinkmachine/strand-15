@@ -25,7 +25,7 @@ Fast CPU in `site/cpu.js` decodes instructions, handles the code loader, and use
 
 ## Frame format
 
-Snake uses the commands and the keys of [the screen and the keyboard](screen.md), so the same machine word can be played in AutomataStudio too. The others still have formats of their own.
+Snake and Lantern Deep use the commands and the keys of [the screen and the keyboard](screen.md), so the same machine words can be played in AutomataStudio too. Snake draws a picture, and Lantern Deep writes a page of text, which this page draws as a cave. The others still have formats of their own.
 
 Canyon Run to Sunrift write one RGB565 word per pixel, row by row (the canyon, the trench and the maze go column by column), red in the high five bits. The browser expands those channels to screen colours, scales the image and adds controls, the grid or the sight. The following words complete the frame.
 
@@ -40,7 +40,7 @@ Canyon Run to Sunrift write one RGB565 word per pixel, row by row (the canyon, t
 
 The first six take one number per frame, the sum of the keys held: 1 left, 2 right, 4 up, 8 down and 16 for fire or jump. 0 goes on without a key, and 32 starts a new game. The city adds 64 to get in or out, 128 to change places and 256 for focus.
 
-Drift Circuit, Lantern Deep and Pocket chess write letters: a board, and then lines about the turn. A form feed begins a new board. The page draws the letters as a road, a cave or a chessboard. A message with no board, such as `Illegal move`, goes under the last one.
+Drift Circuit and Pocket chess write bare letters: a board, and then lines about the turn. A form feed begins a new board. The page draws the letters as a road or a chessboard. A message with no board, such as `Illegal move`, goes under the last one.
 
 For example, `strand15 run programs/sunrift.c --input "36 0 1 109"` prints the first frame and the result of mining. The standalone ASCII and surface packet modes are also available in the source.
 

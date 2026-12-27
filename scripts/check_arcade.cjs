@@ -44,7 +44,7 @@ if (!process.argv.includes("--quick")) {
   play("snake.c", [], [0,0,0,0,0,4,0,8,1,32]);
   play("sunrift.c", [36,0,1], [109,112], [280378,342718674]);
   play("race.c", [], ["w","d","."]);
-  play("rogue.c", [], ["d","a"]);
+  play("rogue.c", [], [2,1]);
   play("chess.c", [], ["e2e4\n","e2e4\n"]);
 }
 
