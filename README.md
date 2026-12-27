@@ -124,6 +124,7 @@ There is still room for improvement, and I probably won't stop until it can run 
 - [How it works](docs/design.md): the tapes, what keeps it small, and what it costs
 - [The instruction set](docs/instructions.md)
 - [The language](docs/language.md)
+- [The screen and the keyboard](docs/screen.md): how a program draws, and what it is given when a key is pressed
 - [Spindle 2](docs/spindle.md): the operating system, its limits, and how to build it
 
 ## Work on it

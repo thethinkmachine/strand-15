@@ -5,27 +5,21 @@ const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const source = ["data", "engine", "cpu", "arcade-data"].map(name => fs.readFileSync("site/"+name+".js", "utf8")).join("\n");
 const { FastCPU, assemble, ARCADE } = vm.runInNewContext(source + "\n({FastCPU, assemble, ARCADE})");
-const LEFT = 1, RIGHT = 2, UP = 4, DOWN = 8, ROB = 16, DOOR = 64;
+const LEFT = 1, RIGHT = 2, UP = 4, DOWN = 8, ROB = 16, DOOR = 101;
 const SAND = 1, SWAMP = 2, PARK = 3, SHOP = 8, BANK = 10, BRIDGE = 12, SHIP = 4, SIZE = 256;
 
-const cpu = new FastCPU(assemble(ARCADE["city.c"].assembly).word([]), true);
+const program = assemble(ARCADE["city.c"].assembly), cpu = new FastCPU(program.word([]), true);
+const get = (name, i = 0) => cpu.ram.get(Number(program.names.get("g_" + name)) + i) ?? 0;
 const jobs = [];                                // the block in which each job ended, and the stars left
-let map, now = { job: 0 }, frames = 0;
+const map = [];
+let now = { job: 0 }, frames = 0;
 function read() {
   cpu.run(1e7);
   assert.equal(cpu.status, "waiting");
-  const words = cpu.output.slice(0, -1).split(";").map(v => parseInt(v, 2));
   cpu.output = "";
-  if (words[0] === 1) map = words.slice(1 + drawn(words), 1 + drawn(words) + 256);
-  const [money, stars, health, focus, job, event, x, y, target, who, both, followers, vehicle] = words.slice(-20);
+  const [x, y, job, stars] = [get("X"), get("Y"), get("job"), get("stars")];
   if (job !== now.job) jobs.push([block(x, y), stars]);
-  now = { money, stars, health, job, x, y, target, both, vehicle };
-}
-// How many words the pictures take
-function drawn(words) {
-  let at = 2;
-  for (let n = words[1]; n; n--) at += 1 + 2*words[at];
-  return at - 1;
+  now = { money: get("money"), stars, health: get("hp"), job, x, y, target: get("target"), both: get("both"), vehicle: get("ride") };
 }
 const block = (x, y) => (y >> 5)*16 + (x >> 5);
 function press(keys) { cpu.feed(keys); read(); frames++; }
@@ -73,6 +67,7 @@ const here = (x, y, far) => near(x, y, far)(now.x, now.y);
 const within = b => (x, y) => block(x, y) === b;
 
 read();
+for (let i = 0; i < 256; i++) map.push(get("map", i));
 go(near(212, 264, 4), () => here(216, 264, 7));                     // the red car
 tap(DOOR);
 go(near(299, 235, 6), () => now.job > 1);                           // Ada
