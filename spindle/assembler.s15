@@ -4,8 +4,9 @@
 void rebuild(){
     word c,h,code,n,t,k,bad=0;
     if(uid){fail();return;}
-    out(65525);
-    say("^f#0000000000000000#");
+    if(!host){say("There is no listing to read here\n");return;}
+    DEVICE(1003);
+    SYMBOLS("^f#0000000000000000#");
     while(1){
         c=in();if(!c || c==EOF)break;
         if(c=='!' || c==26)break;
@@ -14,13 +15,12 @@ void rebuild(){
         code=0;
         // INSTRUCTION SET
         if(!code || c!=32){bad=1;break;}
-        out(code);out('#');
-        c=in();
+        c=in();t=0;
         if(c==39 || c=='*' || c=='x'){
             if(c==39)c=in();
-            out(c);c=in();
+            out(1004);out(4);out(code);out('#');out(c);out('#');c=in();
         }else{
-            if(c=='+' || c=='-' || c=='@' || c=='y'){out(c);c=in();}
+            if(c=='+' || c=='-' || c=='@' || c=='y'){t=c;c=in();}
             n=0;if(c<'0' || c>'9'){bad=1;break;}
             while(c>='0' && c<='9'){
                 if(n>6553 || (n==6553 && c>53)){bad=1;break;}
@@ -29,13 +29,15 @@ void rebuild(){
             if(bad)break;
             k=0;
             while(n){stack[k++]=48+(n&1);n>>=1;}
-            if(!k)out(48);
+            if(!k)stack[k++]=48;
+            out(1004);out(k+3+(t?1:0));out(code);out('#');
+            if(t)out(t);
             while(k){k--;out(stack[k]);}
+            out('#');
         }
         if(c==13)c=in();
         if(c!=10){bad=1;break;}
-        out('#');
     }
-    out('!');out(bad?65527:65526);
+    out(1004);out(1);out('!');out(1005);out(1);out(bad?0:1);
     if(bad)say("Assembly failed\n");else say("Kernel image assembled\n");
 }

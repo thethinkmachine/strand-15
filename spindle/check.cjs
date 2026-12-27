@@ -9,7 +9,8 @@ const { FastCPU, Machine, BOOT, TAPE } = vm.runInNewContext(
   source+"\n({FastCPU,Machine,BOOT,TAPE})"
 );
 const tm = new WebAssembly.Instance(new WebAssembly.Module(Buffer.from(BOOT.wasm, "base64"))).exports;
-const ascii = text => [...text].map(c => c.charCodeAt(0));
+// Typed on the keyboard of docs/screen.md
+const typed = text => [...text].map(c => c===" " ? 16 : c==="\n" ? 32 : c.charCodeAt(0));
 function reset(rom, disk) {
   tm.init(0);
   new Uint8Array(tm.memory.buffer, tm.track(0), 1048576).set(Buffer.from(rom));
@@ -49,11 +50,12 @@ function test(name, values, reference, disk) {
   console.log(name, cpu.instructions, "instructions",tm.ticks(),"transitions");
   return image;
 }
-test("UX", [0],true);
-test("Desktop", [1],true);
-test("Shell",[0,...ascii("calc 6 * 7\n")],true);
+test("UX", [256],true);
+test("Desktop", [257],true);
+test("On its own", [0,120,51,4,0],true);
+test("Shell",[256,...typed("calc 6 * 7\n")],true);
 if(process.argv.includes("--full")){
-  const disk = test("TapeFS",[0,...ascii("write first strand\ncat first\nshutdown\n")],false);
-  test("Remount",[0,...ascii("cat first\nshutdown\n")],false,disk);
-  test("Compiler",[0,...ascii("write src 'int main(){return 7*6;}'\ncc src res\n./res\nshutdown\n")],false);
+  const disk = test("TapeFS",[256,...typed("write first strand\ncat first\nshutdown\n")],false);
+  test("Remount",[256,...typed("cat first\nshutdown\n")],false,disk);
+  test("Compiler",[256,...typed("write src 'int main(){return 7*6;}'\ncc src res\n./res\nshutdown\n")],false);
 }

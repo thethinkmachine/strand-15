@@ -1,6 +1,6 @@
 // What a program wrote, shown as numbers, text, tiles or a picture. docs/language.md has the picture format.
 const Output = (() => {
-const TEXT = n => n === 10 || n === 12 || n > 31 && n < 127;
+const TEXT = n => n === 8 || n === 10 || n === 12 || n > 31 && n < 127;
 // from empty to full, as programs shade with letters
 const SHADES = " .:-=+*o0O#%@";
 const PALETTE = ["#131826", "#f7b618", "#ff9db8", "#4888f9", "#43c78b", "#ff633e", "#fff3d2", "#a678f0",
@@ -46,6 +46,7 @@ class Output {
       numbers.push((bits.length > 53 ? BigInt("0b" + bits) : n) + " ");
     }
     this.text += text.join("");
+    if (this.text.includes("\b")) this.text = rubbed(this.text);
     this.numbers += numbers.join("");
   }
 
@@ -74,6 +75,13 @@ class Output {
     const count = size[0] * size[1], stride = count + size[2];
     return this.words.slice(i * stride, (i + 1) * stride);
   }
+}
+
+// 8 rubs out the letter before it
+function rubbed(text) {
+  const out = [];
+  for (const c of text) if (c !== "\b") out.push(c); else if (out.length && out.at(-1) !== "\n") out.pop();
+  return out.join("");
 }
 
 // The rows of a page that is a board, a map or a shaded picture, and the lines after them. Or null, if it is only text.
@@ -143,5 +151,5 @@ function sizeIn(source) {
   return size && size[0] && size[1] && size[0] <= 1024 && size[1] <= 1024 ? size : null;
 }
 
-return Object.assign(Output, { grid, picture, tiles, sizeIn, colour });
+return Object.assign(Output, { rubbed, grid, picture, tiles, sizeIn, colour });
 })();

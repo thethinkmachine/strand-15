@@ -44,9 +44,10 @@ void main(){
     view();
     while(1){
         key=in();if(key==EOF)return;
+        if(key>='0')key-='0';                            // a key, or a plain number
         if(key==1 && state)step();
         if(key==2)for(j=0;j<500 && state;j++){step();if(state==bp)break;}
-        if(key==3)bp=in();
+        if(key==3){bp=in();if(bp>='0')bp-='0';}
         if(key==4 && k){
             head=(head-1)&511;k--;v=history[head];
             move(1-(v&1));tape_put(v>>1);state=v>>2;steps--;

@@ -25,11 +25,13 @@ class Screen {
   n = 0; bits = false; command = null; left = 0; numbers = [];
   x = 0; y = 0; home = null; view = [0, 0]; ink = 2; colours = new Map(COLOURS.map((c, i) => [i + 1, c]));
   shapes = new Map(); shape = null;
-  pace = 0;
+  pace = 0; pointer = false;                             // whether it wants to hear of a mouse
   shows = 0;                                             // how often the program said show
   words = ""; shown = null;
   first = null; strange = false;                         // the first command, and whether there was one nobody knows
+  plain = false; moved = false;                          // whether it is all letters, and whether the pen came first
   onshow = null;                                         // told of every picture
+  onown = null;                                          // told of every command from 1000 on, and its numbers
   constructor() { this.empty(0, 0); }
 
   // More of the tape. It can be cut anywhere.
@@ -37,8 +39,9 @@ class Screen {
     for (const c of raw) {
       if (c === "0" || c === "1") { this.n = Math.min(2 * this.n + (c === "1"), 1e9); this.bits = true; continue; }
       if (c === ";") { if (this.bits) this.number(this.n); }
-      else if (c === "*") this.draw({ command: 5, numbers: [this.x, this.y] });
-      else if (Object.hasOwn(PEN, c)) { this.x += PEN[c][0]; this.y += PEN[c][1]; }
+      else if (this.plain) {}
+      else if (c === "*") { this.moved = true; this.draw({ command: 5, numbers: [this.x, this.y] }); }
+      else if (Object.hasOwn(PEN, c)) { this.moved = true; this.x += PEN[c][0]; this.y += PEN[c][1]; }
       this.n = 0; this.bits = false;
     }
     return this;
@@ -46,16 +49,18 @@ class Screen {
   get picture() { return this.shown ? this.shown.picture : this.take(); }     // { w, h, pixels }, or null
   get text() { return this.shown ? this.shown.text : this.words; }
   // Whether the tape looks like it was written for a screen, and is not only numbers
-  get meant() { return this.shows > 0 && !this.strange && [1, 15, 16].includes(this.first); }
+  get meant() { return !this.plain && this.shows > 0 && !this.strange && [1, 15, 16].includes(this.first); }
 
   number(n) {
+    if (this.first === null) this.plain = n > 31 && n < 127 && !this.moved;
+    if (this.plain) { this.first ??= n; this.write(n); return; }
     if (this.command === null) {
-      this.first ??= n; this.strange ||= n > 16 && n < 1000;
+      this.first ??= n; this.strange ||= n > 17 && n < 1000;
       this.command = n; this.left = n < 14 ? FIXED[n] : -1; this.numbers = [];
     }
     else if (this.left < 0) this.left = n;                                    // the count
     else {
-      if (this.command <= 16 && this.numbers.length < LIST + 5) this.numbers.push(n);   // what is not known is not kept
+      if ((this.command <= 17 || this.command > 999 && this.onown) && this.numbers.length < LIST + 5) this.numbers.push(n);   // what is not known is not kept
       this.left--;
     }
     if (!this.left) { const command = this.command; this.command = null; this.obey(command, this.numbers); }
@@ -77,10 +82,18 @@ class Screen {
       case 11: if (this.shape) { [this.x, this.y] = this.home; this.home = this.shape = null; } break;
       case 13: this.view = [a, b]; break;
       case 14: if (numbers.length >= 5) this.draw({ command, numbers }); break;
-      case 15: for (const n of numbers) if (n === 12) this.words = ""; else if (n === 10 || n > 31 && n < 0xD800 || n > 0xDFFF && n < 0x110000) this.words += String.fromCodePoint(n); break;
+      case 15: for (const n of numbers) this.write(n); break;
       case 16: if (numbers.length) this.pace = Math.min(a, 10000); break;
-      default: if (command < 14) this.draw({ command, numbers });
+      case 17: if (numbers.length) this.pointer = a > 0; break;
+      default: if (command < 14) this.draw({ command, numbers }); else this.onown?.(command, numbers);
     }
+  }
+
+  // A letter for the page of text
+  write(n) {
+    if (n === 12) this.words = "";
+    else if (n === 8) this.words = this.words.replace(/[^\n]$/u, "");
+    else if (n === 10 || n > 31 && n < 0xD800 || n > 0xDFFF && n < 0x110000) this.words += String.fromCodePoint(n);
   }
 
   // Into the shape that is being made, or on the picture
@@ -179,7 +192,8 @@ class Screen {
 }
 
 // The keyboard. Keys pressed quickly wait their turn, and the arrows and Space that are down are added up.
-const KEYS = { ArrowLeft: 1, ArrowRight: 2, ArrowUp: 4, ArrowDown: 8, " ": 16, Enter: 32 };
+const KEYS = { ArrowLeft: 1, ArrowRight: 2, ArrowUp: 4, ArrowDown: 8, " ": 16, Enter: 32, Backspace: 127, Escape: 128, Tab: 129 };
+const POINTER = 130;
 class Keyboard {
   held = new Set(); queue = [];
   press(n) { if (n < 32) this.held.add(n); if (this.queue.length < 2) this.queue.push(n); }
@@ -192,11 +206,13 @@ class Keyboard {
 }
 // What a key of the browser is, or undefined
 const key = name => KEYS[name] ?? ([...name].length === 1 && name > " " ? name.toLowerCase().codePointAt(0) : undefined);
+// The same for a letter of a text that is typed. A capital stays one
+const typed = letter => letter === " " ? 16 : letter === "\n" ? 32 : letter.codePointAt(0);
 // Puts a picture on a canvas
 function paint(canvas, { w, h, pixels }) {
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   canvas.getContext("2d").putImageData(new ImageData(pixels, w, h), 0, 0);
 }
-return Object.assign(Screen, { Keyboard, key, paint });
+return Object.assign(Screen, { Keyboard, key, typed, paint, POINTER });
 })();
 if (typeof module !== "undefined") module.exports = Screen;
