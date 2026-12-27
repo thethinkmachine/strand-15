@@ -145,7 +145,7 @@
   },
   "kernel": {
     "group": "Systems",
-    "title": "Spindle OS",
+    "title": "Tiny kernel",
     "mission": "Race two countdowns for a share of the CPU.",
     "guide": "Write a file, spawn it, then run a time slice. Try ps, ls, cat a or kill 0. Digits set a cell, + and - adjust it, brackets loop, a dot prints. Type help for commands.",
     "sample": "write a 3[.-]\nwrite b 5[.-]\nspawn a\nspawn b\nrun 6\nps\n",

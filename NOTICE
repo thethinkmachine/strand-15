@@ -3,3 +3,8 @@ Copyright 2026 Shreyan Chaubey
 
 Created by Shreyan Chaubey (https://github.com/thethinkmachine).
 Original source: https://github.com/thethinkmachine/strand-15
+
+site/life-data.js contains the pattern metapixel-galaxy.mc.gz, unchanged. The
+OTCA metapixel in it is by Brice Due (2005-2006). The file comes from Golly,
+https://golly.sourceforge.io, copyright (C) The Golly Gang, which is under the
+GNU General Public License, version 2 or later.

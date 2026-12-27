@@ -1,0 +1,41 @@
+// The resident streaming assembler. One mnemonic and a resolved operand per
+// line. Prefixes are preserved, decimal magnitudes become minimal binary.
+// Both this program and the code it assembles execute on STRAND-15.
+void rebuild(){
+    word c,h,code,n,t,k,bad=0;
+    if(uid){fail();return;}
+    out(65525);
+    say("^f#0000000000000000#");
+    while(1){
+        c=in();if(!c || c==EOF)break;
+        if(c=='!' || c==26)break;
+        h=0;
+        while(c>32 && c!=EOF){h=h*33+c;c=in();}
+        code=0;
+        // INSTRUCTION SET
+        if(!code || c!=32){bad=1;break;}
+        out(code);out('#');
+        c=in();
+        if(c==39 || c=='*' || c=='x'){
+            if(c==39)c=in();
+            out(c);c=in();
+        }else{
+            if(c=='+' || c=='-' || c=='@' || c=='y'){out(c);c=in();}
+            n=0;if(c<'0' || c>'9'){bad=1;break;}
+            while(c>='0' && c<='9'){
+                if(n>6553 || (n==6553 && c>53)){bad=1;break;}
+                n=n*10+c-48;c=in();
+            }
+            if(bad)break;
+            k=0;
+            while(n){stack[k++]=48+(n&1);n>>=1;}
+            if(!k)out(48);
+            while(k){k--;out(stack[k]);}
+        }
+        if(c==13)c=in();
+        if(c!=10){bad=1;break;}
+        out('#');
+    }
+    out('!');out(bad?65527:65526);
+    if(bad)say("Assembly failed\n");else say("Kernel image assembled\n");
+}

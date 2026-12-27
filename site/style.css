@@ -26,6 +26,19 @@ pre { margin: 0; overflow-x: auto; line-height: 1.65 }
 .scroll { overflow-x: auto }
 :focus-visible { outline: 3px solid var(--cobalt); outline-offset: 3px }
 .heading { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 56px; align-items: end; margin-bottom: 40px }
+/* what a visitor is thinking, on the seam above the section that answers it */
+.thought { position: absolute; z-index: 1; top: 0; translate: 0 -50%; padding: 9px 22px 11px; border: 2px solid var(--plum); border-radius: 30px; background: #fff; color: var(--plum); font-size: 20px; font-weight: 500; line-height: 1.3 }
+.thought::before, .thought::after { content: ""; position: absolute; border: 2px solid var(--plum); border-radius: 50%; background: #fff }
+.thought::before { width: 16px; height: 16px; left: 30px; bottom: -13px }
+.thought::after { width: 9px; height: 9px; left: 20px; bottom: -25px }
+.band:has(> .thought) { position: relative }
+section:has(.thought) { scroll-margin-top: 40px }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .thought { transform-origin: 24px 100%; animation: pop both; animation-timeline: view(); animation-range: entry 0% cover 22% }
+    @keyframes pop { from { scale: .6 } 70% { scale: 1.06 } to { scale: 1 } }
+  }
+}
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 56px }
 .two + .two { margin-top: 64px }
 
@@ -35,12 +48,25 @@ pre { margin: 0; overflow-x: auto; line-height: 1.65 }
 .button:disabled { opacity: .45; cursor: default; text-decoration: none }
 
 /* the first screen */
-.hero { background: var(--marigold); color: var(--plum); padding-block: 0 20px; min-height: min(100vh, 900px); display: flex; flex-direction: column }
+.hero { background: var(--marigold); color: var(--plum); padding-block: 0 44px; min-height: min(100vh, 900px); display: flex; flex-direction: column }
 nav { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-block: 10px }
 nav div { display: flex; gap: 22px }
 nav a { flex: none; color: inherit; text-decoration: none; line-height: 44px; font-weight: 500 }
 nav a:hover { text-decoration: underline }
-.name { font-weight: 700; font-size: 20px }
+nav .brand { position: relative; flex: none; display: block; z-index: 2 }
+.name { display: flex; align-items: center; gap: 14px }
+.mark { width: 42px; height: 42px }
+.wordmark { width: 132px; height: 18px; fill: currentColor }
+/* the authors, in a window of STRAND/OS */
+nav .authors { position: absolute; top: calc(100% + 10px); left: 0; display: block; width: max-content; max-width: calc(100vw - 48px); border: 3px solid var(--plum); background: #fff2d3; color: var(--plum); box-shadow: 6px 6px 0 var(--plum); font-size: 17px; visibility: hidden; opacity: 0; translate: 0 -6px; transition: .15s }
+.authors b, .authors span { display: block; padding: 6px 14px }
+.authors b { background: #ffbc22; border-bottom: 3px solid var(--plum) }
+.authors span { padding-block: 10px 12px }
+.brand:hover .authors, .brand:focus-within .authors { visibility: visible; opacity: 1; translate: 0 }
+@media (prefers-reduced-motion: no-preference) {
+  .brand:hover .cell { animation: read .9s calc(var(--n) * 45ms) }
+  @keyframes read { 0%, 30% { fill: #fff } }
+}
 .intro { display: grid; grid-template-columns: 1.25fr 1fr; gap: 20px 56px; align-items: end; padding-block: clamp(20px, 4vw, 52px) 24px }
 .intro p { font-size: 19px; line-height: 1.45 }
 .actions { display: flex; flex-wrap: wrap; gap: 10px }
@@ -158,12 +184,66 @@ summary { font-weight: 700; cursor: pointer; line-height: 44px }
 .size { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
 #own-hint { font-size: 15px; color: #d9cbe6 }
 
+/* the operating system, in front of its own wallpaper */
+#os { --deep: #3a2352; background: var(--plum); color: #fff; --b: #fff; --t: var(--plum) }
+#os :focus-visible { outline-color: var(--marigold) }
+#os a { color: inherit }
+#os .band { padding-block: 0 }
+#os .dusk { background: #3f3580; padding-block: clamp(48px, 6vw, 88px) 40px }
+#os .dusk .heading { margin: 0 }
+#os .horizon { background: linear-gradient(#8850ab 28%, #e97987 28% 56%, #ffaf62 56% 80%, var(--plum) 80%); padding-top: 32px }
+#os .ground { padding-block: 56px clamp(48px, 6vw, 88px) }
+.computer { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); background: #150a22; border-radius: 6px; overflow: hidden }
+#os-bezel { position: relative; aspect-ratio: 4 / 3; display: grid; place-items: center; background: #231537; outline-offset: -3px }
+#os-display { display: block; width: 100%; aspect-ratio: 4 / 3; image-rendering: pixelated; touch-action: none; cursor: crosshair }
+#os-console { position: absolute; inset: 0; padding: 20px 22px; overflow: auto; font-size: 15px; color: #fff2d3; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text }
+#os-console::after { content: "▊"; color: var(--marigold) }
+#os-bezel:fullscreen #os-display { width: min(100vw, 133.33vh) }
+.inside { display: flex; flex-direction: column; justify-content: space-between; gap: 16px; padding: 20px }
+.inside dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px }
+.inside dd { font-weight: 700; font-size: 20px; line-height: 1.3; font-variant-numeric: tabular-nums }
+#os-steps { color: var(--marigold) }
+#os-tapes .tape { grid-template-columns: 84px minmax(0, 1fr) }
+#os-send { margin-top: 16px }
+.switches { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px }
+#os .switches .button:not([aria-pressed=true]), #os .switches select { background: var(--plum); color: #fff }
+#os .switches select { display: inline-block; width: auto; margin: 0 0 0 8px; border: 2px solid #fff }
+.switches label { padding: 0 0 0 12px; border-radius: 4px; background: var(--plum); font-weight: 500; font-size: 15px }
+#os-state { padding: 9px 14px; border-radius: 4px; background: var(--marigold); color: var(--plum); font-weight: 700; line-height: 26px }
+#os-feedback { margin-top: 12px; font-weight: 700 }
+#os-feedback:empty, #os-result:empty { display: none }
+#os .ideas > * { display: flex; flex-direction: column; gap: 16px }
+#os .ideas h3, #os .ideas p { margin: 0 }
+#os .line input, #os textarea, #os .code pre, #os .copy, .firmware { background: var(--deep); color: #fff }
+#os-listing { min-height: 200px }
+.firmware { margin-block: 20px; padding: 14px 16px; border-radius: 4px }
+#os details { margin-top: 20px }
+#os .ideas + details { margin-top: 0 }
+#os-vm { margin-top: 16px }
+#os details .ideas { margin: 16px 0 0 }
+
 /* reading */
 .ideas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 40px; margin-bottom: 64px }
 .bars { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 16px; margin-top: 20px; font-size: 15px; line-height: 20px }
 .bars div { display: flex; align-items: center; gap: 8px; font-weight: 700; font-variant-numeric: tabular-nums }
 .bars i { height: 16px; background: var(--bar); flex: none }
 ol { padding-left: 1.3em; display: grid; gap: 10px }
+/* why it works, for those who ask */
+#why { margin-top: 64px; border-block: 2px solid var(--ink) }
+#why > summary { padding-block: 18px; font-size: clamp(20px, 2.2vw, 26px); line-height: 1.3; text-wrap: balance }
+#why > summary:hover { text-decoration: underline; text-underline-offset: 4px }
+#why > figure { margin-top: 24px }
+#why > .two { margin-block: 24px 56px }
+#why canvas { display: block; width: 100%; background: #000; border-radius: 6px }
+#gate-life { image-rendering: pixelated }
+#why .button { --b: var(--ink); --t: var(--bg) }
+#zoom-note { font-size: 15px; font-variant-numeric: tabular-nums }
+#gate-lamp { margin: 0; padding: 9px 14px; border-radius: 4px; background: var(--code); font-weight: 700; line-height: 26px }
+#gate-lamp.lit { background: var(--marigold); color: var(--plum) }
+#why figcaption { max-width: none; margin: 12px 0 0; padding: 0; font-size: 15px; font-variant-numeric: tabular-nums }
+#why blockquote { margin: 0; padding-left: 18px; border-left: 4px solid var(--bar) }
+#why blockquote + p { margin-top: 20px }
+.credit { margin-bottom: 28px; font-size: 15px }
 .pink { background: var(--pink) }
 #set { columns: 3; column-gap: 40px }
 #set section { break-inside: avoid; margin-bottom: 32px }
@@ -172,11 +252,30 @@ ol { padding-left: 1.3em; display: grid; gap: 10px }
 .code { position: relative; margin-top: 12px }
 .code pre { background: var(--code); padding: 14px 84px 14px 16px; border-radius: 4px }
 .copy { position: absolute; top: 4px; right: 4px; min-height: 44px; padding: 0 14px; border: 0; background: var(--code); color: var(--link); font: 700 15px "Familjen Grotesk", system-ui, sans-serif; cursor: pointer; border-radius: 4px }
+.makers { background: var(--plum); color: #fff }
+.makers a { color: inherit }
+.makers .ideas { margin-bottom: 48px }
+.makers .ideas p { margin: 0 }
+.said { margin-top: 16px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer }
+.said span { color: var(--marigold); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap }
+.said:hover { text-decoration: underline; text-underline-offset: 3px }
+.makers :focus-visible { outline-color: var(--marigold) }
+/* a whole letter, in a window of STRAND/OS */
+.letter { width: min(640px, calc(100vw - 32px)); max-height: min(720px, calc(100vh - 48px)); margin: auto; padding: 0; border: 3px solid var(--plum); background: #fff2d3; color: var(--plum); box-shadow: 8px 8px 0 #150a22; overflow: hidden }
+.letter:popover-open { display: flex; flex-direction: column }
+.letter::backdrop { background: #150a22b0 }
+.bar { flex: none; display: flex; justify-content: space-between; align-items: center; padding-left: 20px; background: #ffbc22; border-bottom: 3px solid var(--plum); font-size: 19px }
+.bar button { width: 48px; height: 48px; border: 0; background: none; color: inherit; font: 700 19px var(--mono); cursor: pointer }
+.letter :focus-visible { outline-color: var(--cobalt); outline-offset: -3px }
+.page { padding: 22px 24px 28px; overflow-y: auto; overscroll-behavior: contain }
+.page blockquote { margin: 20px 0 0; padding-left: 18px; border-left: 4px solid #c4122f }
+.makers b { display: block; font-size: 24px; line-height: 1.25; margin-bottom: 8px; color: var(--marigold) }
+.closing { max-width: 34em; font-size: clamp(21px, 2.2vw, 27px); line-height: 1.4; text-wrap: pretty }
 footer { background: var(--marigold); color: var(--plum) }
 footer a { color: inherit }
 
 @media (max-width: 1000px) {
-  .bench { grid-template-columns: minmax(0, 1fr) }
+  .bench, .computer { grid-template-columns: minmax(0, 1fr) }
   #games { grid-template-columns: repeat(4, minmax(0, 1fr)) }
   textarea { min-height: 240px }
   #set { columns: 2 }
@@ -184,10 +283,13 @@ footer a { color: inherit }
 @media (max-width: 720px) {
   .heading, .two, .intro, .ideas, .game { grid-template-columns: minmax(0, 1fr) }
   .hero { min-height: 0 }
+  .name { gap: 10px }
+  .wordmark { width: 88px; height: 12px }
   #strands { min-height: 340px }
   #games { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
   .card span { display: none }
   .game { gap: 16px }
+  #os-console { padding: 12px; font-size: 12px }
   .result { min-height: 1.3em }
   #map { max-width: 160px }
   #lab-list { display: none }

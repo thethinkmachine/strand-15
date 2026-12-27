@@ -1,0 +1,153 @@
+"""Boot the actual Spindle ROM, including a rebuild through the kernel's assembler."""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+S = ROOT / "spindle"
+OUT = S / "out"
+
+
+@pytest.fixture(scope="module")
+def rom():
+    subprocess.run([sys.executable, "build.py"], cwd=S, env=dict(os.environ, PYTHONPATH=str(ROOT)), check=True)
+    return (OUT / "kernel.word").read_text()
+
+
+@pytest.fixture(scope="module")
+def cli(rom, tmp_path_factory):
+    if not shutil.which("gcc"):
+        pytest.skip("GCC is needed to test both CPU modes and the native kernel")
+    binary = tmp_path_factory.mktemp("spindle") / "cli"
+    subprocess.run(["gcc", "-O0", "-fwrapv", "cli.c", "-o", str(binary)], cwd=S, check=True)
+    return binary
+
+
+def boot(exe, engine, script="", image=None, mode=0, trace=False):
+    command = [exe, str(engine), str(mode)]
+    if image:
+        command.append(str(image))
+    env = dict(os.environ)
+    if trace:
+        env["TRACE"] = "1"
+    return subprocess.run(command, input=script, text=True, capture_output=True, check=True, timeout=40, env=env).stdout
+
+
+def test_rom_is_current(rom):
+    data = (ROOT / "site/spindle-data.js").read_text().split("const BOOT = ")[1]
+    bootdata = json.loads(data.rstrip(";\n"))
+    assert bootdata["rom"] == rom
+    assert bootdata["guest"] == (OUT / "guest.word").read_text()
+    assert bootdata["source"] == (OUT / "kernel.s").read_text()
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Needs Node")
+def test_table_and_wasm():
+    subprocess.run(["node", "check.cjs"], cwd=S, check=True, timeout=100)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Needs Node")
+def test_desktop_apps():
+    """Mouse and keyboard: no app loses a file, and the font and the date are complete"""
+    subprocess.run(["node", "check_desktop.cjs"], cwd=S, check=True, timeout=100)
+
+
+def test_desktop_three_engines(cli):
+    streams = [boot(cli, e, mode=1, trace=True) for e in range(3)]
+    assert streams[0] == streams[1] == streams[2]
+    assert streams[0].endswith("65523 ")
+
+
+def test_shell_three_engines(cli):
+    values = [boot(cli, e, "calc 6 * 7\nshutdown\n") for e in range(3)]
+    assert values[0] == values[1] == values[2]
+    assert "42\n" in values[0]
+
+
+def test_storage_and_recovery(cli, tmp_path):
+    tape = tmp_path / "test.tap"
+    boot(cli, 1, "mkdir d\necho durable | upper > d/msg\nwrite old two\nshutdown\n", tape)
+    assert "DURABLE" in boot(cli, 0, "cat d/msg\nshutdown\n", tape)
+    assert "DURABLE" in boot(cli, 2, "compact\ncat d/msg\nshutdown\n", tape)
+    image = bytearray(tape.read_bytes())
+    last = max(i for i, v in enumerate(image) if v)
+    image[last] ^= 1 << (image[last].bit_length() - 1)
+    tape.write_bytes(image)
+    assert "Tape damaged" in boot(cli, 1, "shutdown\n", tape)
+    boot(cli, 1, "compact\nshutdown\n", tape, mode=2)
+    result = boot(cli, 1, "cat d/msg\nshutdown\n", tape)
+    assert "Tape damaged" not in result and "DURABLE" in result
+
+
+@pytest.mark.parametrize("engine", [1, 2])
+def test_programs_and_jobs(cli, engine):
+    script = """write src 'int main(){int a=7;return a*(3+3);}'
+cc src test
+pkg add test answer
+answer
+write bf1 '++++++++[>++++++++<-]>+.'
+bf bf1
+write task 8[.-]
+spawn task
+swapout 1 suspended
+swapin suspended
+fork 1
+run 100
+free
+shutdown
+"""
+    log = boot(cli, engine, script)
+    assert "ACC 42" in log and "\nA\n" in log and "Error." not in log
+    assert "7\n# fork 1\n2\n6\n6\n" in log
+    assert "960\n" in log
+
+
+@pytest.mark.parametrize("engine", [1, 2])
+def test_assembly_fixed_point(cli, engine, rom):
+    source = (OUT / "kernel.s").read_text()
+    reply = boot(cli, engine, "rebuild\n" + source + "shutdown\n")
+    assert rom + "Kernel image assembled" in reply
+
+
+@pytest.mark.parametrize("engine", range(3))
+def test_date(cli, engine):
+    before = time.strftime("%Y/%m/%d")
+    log = boot(cli, engine, "date\nshutdown\n")
+    found = re.search(r"\n(\d{4}/\d\d/\d\d) \d\d:\d\d:\d\d\n", log)
+    assert found and before <= found[1] <= time.strftime("%Y/%m/%d")
+
+
+def test_permissions(cli):
+    script = "write secret hidden\nchmod 1 secret\nlogin 4\ncat secret\n"
+    assert "Error." in boot(cli, 1, script).split("$ cat secret")[1]
+
+
+def test_swap_and_file_boundaries(cli):
+    script = "malloc 17\npoke 1 31 42\npeek 1 31\npeek 1 32\nwrite msg ok\nopen msg\nread 1 2\nclose 1\nread 1\n"
+    log = boot(cli, 1, script)
+    assert "42\n" in log and "ok\n# close 1" in log and log.count("Error.") == 2
+
+
+@pytest.mark.parametrize("size", [32767, 32769])
+def test_refuse_malformed_tape(cli, tmp_path, size):
+    path = tmp_path / "bad.tap"
+    data = b"x" * size
+    path.write_bytes(data)
+    with pytest.raises(subprocess.CalledProcessError) as exc:
+        boot(cli, 1, "write a b\nshutdown\n", path)
+    assert exc.value.returncode == 4
+    assert path.read_bytes() == data
+
+
+def test_free_inodes(cli):
+    output = boot(cli, 1, "df\ntouch hello\ndf\nrm hello\ndf\nshutdown\n")
+    rows = [line for line in output.splitlines() if line[:1].isdigit()]
+    assert rows == ["53 0 0", "52 0 1", "53 0 2"]

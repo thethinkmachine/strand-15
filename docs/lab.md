@@ -22,7 +22,7 @@ The programs compute the game state, pixels, decisions, proofs, compiler output 
 
 ## Run a tiny operating system
 
-**Spindle OS** runs a shell, a round-robin scheduler, a tape-backed file store and four isolated user processes. Each process runs a snapshot of a bytecode file of up to 127 bytes with a private 16-word page. Scheduling is explicit. Each tick of `run` dispatches one user instruction. This is a small single-user teaching OS with a bytecode interface for user programs.
+**Tiny kernel** runs a shell, a round-robin scheduler, a tape-backed file store and four isolated user processes. Each process runs a snapshot of a bytecode file of up to 127 bytes with a private 16-word page. Scheduling is explicit. Each tick of `run` dispatches one user instruction. This is a small single-user teaching OS with a bytecode interface for user programs.
 
 ```text
 write m hello
@@ -85,7 +85,7 @@ The first Node check executes both examples of each program on Fast CPU. The sec
 | [SAT solver](../programs/lab/sat.c) | 3,131 | 1,321,608 |
 | [Theorem prover](../programs/lab/prove.c) | 1,592 | 1,391,089 |
 | [The world’s most expensive addition](../programs/lab/expensive.c) | 4,796 | 978,788 |
-| [Spindle OS](../programs/lab/kernel.c) | 31,834 | 78,293,450 |
+| [Tiny kernel](../programs/lab/kernel.c) | 31,834 | 78,293,759 |
 | [Endless tape drive](../programs/lab/tapefs.c) | 39,377 | 5,035,300 |
 | [A debugger inside a machine](../programs/lab/tmdebug.c) | 9,522 | 4,055,414 |
 | [STRAND inside STRAND](../programs/lab/interpreter.c) | 3,456 | 13,613,984 |
