@@ -49,7 +49,9 @@ const snake = run(ARCADE["snake.c"].assembly, [0, 0, 4], true);
 assert.equal(snake.guess(null), "screen");
 assert.equal(snake.frames("screen"), 4);
 assert.deepEqual([snake.frame("screen", null, 3).picture.w, snake.frame("screen", null, 3).text], [256, "Score 0  Best 0  Level 1"]);
-assert.equal(run(ARCADE["rogue.c"].assembly, "dd", true).guess(null), "tiles");
+const cave = run(ARCADE["rogue.c"].assembly, [2, 2], true);
+assert.equal(cave.guess(null), "screen");
+assert.equal(cave.frame("screen", null, 2).text.split("\n")[1].indexOf("@"), 3);
 for (const [name, kind] of [["sand", "tiles"], ["mandel", "tiles"], ["ecosystem", "tiles"], ["eliza", "text"], ["sat", "text"], ["kernel", "text"],
   ["poly", "text"], ["markov", "text"]]) {
   const item = LAB[name], input = item.kind === "numbers" ? item.sample.trim().split(/\s+/).map(n => Number(n) & 65535) : item.sample + "\n";

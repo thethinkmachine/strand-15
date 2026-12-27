@@ -118,9 +118,22 @@ def test_chess(moves, expected):
 
 
 def test_lantern_deep():
-    start, *turns = letters("rogue", "aadda").split("\f")
+    program = load(str(ROOT / "programs/rogue.c"))
+
+    def play(keys):
+        state = emulate(program.word(keys))
+        assert state.status == "halted"
+        return [text.splitlines() for _, text, _ in pictures(state.output)]
+    start, *turns = play([1, 1, 2, 2, 1])
     assert len(turns) == 3  # walking into a wall takes no turn
-    assert [page.splitlines()[1].index("@") for page in (start, *turns)] == [1, 2, 3, 2]
+    assert [page[1].index("@") for page in (start, *turns)] == [1, 2, 3, 2]
+    # The keys as digits: a way out, and a way to end
+    escape = ("2282884882218422184418888822288282888888418488222222288412212222284422814828222818822288"
+              "88228828222824288882282882222488222822882821128442222228888228242882822448288422188888882")
+    death = ("41221128882288221828888822824888122488188828882228881222288888281182824848112222228882228822822822222888822828122"
+              "222242221188228822428822128841222824822222481228888888882182444842222428822288222882124888822844222112222881888228")
+    assert play(map(int, escape))[-1][12:] == ["HP 3  Gold 15  Floor 3", "Escaped with 15 gold!"]
+    assert play(map(int, death))[-1][12:] == ["HP 0  Gold 18  Floor 3", "The lantern goes dark."]
 
 
 def test_maze():

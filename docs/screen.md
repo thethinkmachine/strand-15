@@ -30,7 +30,7 @@ void main() {
 
 `out(6)` writes `110;` on the output tape. The whole picture is a row of such numbers.
 
-`programs/snake.c` is a whole game made this way.
+`programs/snake.c` is a whole game made this way, and `programs/rogue.c` is one made of text.
 
 ## Numbers on the tape
 

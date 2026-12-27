@@ -86,11 +86,10 @@ const games = {
     keys: [[" ",46,"Coast"],["n",AGAIN,"New race"]]
   },
   rogue: {
-    title: "Lantern Deep", file: "rogue.c", size: [20,12], board: cave,
+    title: "Lantern Deep", file: "rogue.c", size: [20,12], screen: true, board: cave,
     about: "Three floors of goblins and gold",
     guide: "Find the stairs on each floor, the white arrow, and get out with as much gold as you can. Walk into a goblin to strike it first. Pink potions heal. Every step gives the goblins a turn.",
-    pad: [["ArrowLeft",97,"←","Left"],["ArrowUp",119,"↑","Up"],["ArrowRight",100,"→","Right"],["ArrowDown",115,"↓","Down"]],
-    keys: [["n",AGAIN,"New game"]]
+    pad: [LEFT,UP("Up"),RIGHT,DOWN("Down")], keys: [["n",AGAIN,"New game"]]
   },
   chess: {
     title: "Pocket chess", file: "chess.c", size: [8,8], board: chess, typed: true,
@@ -374,7 +373,7 @@ function picture(s, words, ctx) {
 
 function paint(s, frame) {
   const {raw,cells}=frame;
-  if (s.game.screen) {
+  if (s.game.screen&&!s.game.board) {
     // docs/screen.md. A program that sets its pace to 0 is waiting for a key, and nothing goes on without one.
     Screen.paint(view,frame.picture);
     s.log=frame.text.trim().replace(/\n+| {2,}/g," · ");
@@ -383,7 +382,7 @@ function paint(s, frame) {
   }
   if (s.game.chip) { town(s,compose(s,frame,ctx)); return; }
   if (s.game.board) {
-    s.log=s.game.board(ctx,raw.split("\n"),s.from).filter(Boolean).join(" · ").replaceAll("  "," · ")+
+    s.log=s.game.board(ctx,(raw??frame.text).split("\n"),s.from).filter(Boolean).join(" · ").replaceAll("  "," · ")+
       (s.cpu.status==="halted"&&s.shown===s.frames.length-1?" · Press N to play again":"");
     return;
   }
@@ -408,7 +407,7 @@ function paint(s, frame) {
 // Every frame of a session is kept, up to a limit, to look back at. A new key goes on from the last one.
 function keep(s, frame) {
   s.frames.push(frame);
-  const most=Math.max(20,Math.min(400,Math.floor(3e7/(frame.picture?.pixels??frame.raw).length)));
+  const most=Math.max(20,Math.min(400,Math.floor(3e7/(frame.picture?.pixels??frame.raw??frame.text).length)));
   if(s.frames.length>most)s.frames.shift();
   s.shown=s.frames.length-1;
   if(s===current){ timeline(s); show(s,s.shown); }
@@ -471,7 +470,7 @@ channel.port1.onmessage=event=>{
     const raw=s.tm?cpu.read(TAPE.OUTPUT,s.offset,outputEnd(s)):cpu.output.slice(s.offset);
     if(s.expected&&raw.length!==s.expected)throw Error("Unexpected frame length "+raw.length);
     // Walking into a wall of the cave prints nothing
-    if(s.game.screen){ s.screen.add(raw); keep(s,s.screen.shown); }
+    if(raw&&s.game.screen){ s.screen.add(raw); keep(s,s.screen.shown); }
     else if(raw)keep(s,s.game.board?{raw:page(s,raw)}:s.game.chip?upload(s,raw):{raw,cells:s.id==="maze"?walls(s):null});
     if(!waiting(s)){s.auto=false;s.queue.length=0;}
     refresh();
@@ -561,7 +560,7 @@ function thumbnails(){
     s.cpu.run(1e7);
     shape(s,canvas);
     if(s.id==="chess")canvas.style.objectPosition="top";
-    if(s.game.board)s.game.board(canvas.getContext("2d"),letters(s.cpu.output).split("\n"));
+    if(s.game.board)s.game.board(canvas.getContext("2d"),(s.game.screen?new Screen().add(s.cpu.output).text:letters(s.cpu.output)).split("\n"));
     else draw(s,canvas);
     if(s.game.steps)later(()=>{
       // A view from further on says more about these than an empty start
