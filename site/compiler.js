@@ -82,7 +82,7 @@ const EXAMPLES = [
   { name: "Sort numbers", text: SORT, input: "9 3 7 1 250 42" },
   { name: "Shout", text: SHOUT, input: "hello, tape", letters: true },
   { name: "SAT solver, from the lab", text: LAB.sat.source, input: LAB.sat.sample.replaceAll("\n", " "), letters: true },
-  { name: "Snake, to play and change", text: "// picture 16 x 12 + 7\n" + ARCADE["snake.c"].source, live: true },
+  { name: "Snake, to play and change", text: ARCADE["snake.c"].source, live: true },
   { name: "Falling sand, to play and change", text: LAB.sand.source, input: "aaaa......dddddddd2", letters: true, live: true },
   { name: "Mandelbrot, from the lab", text: LAB.mandel.source, input: LAB.mandel.sample, letters: true },
   { name: "A mystery machine word", text: "^f#0000000000000000#y#110#K#110111#Z#0#I#0#T#100#I#10000#T#101#I#@10#<#0#T#10#I#@100#a#@100#Y#+10#C#@11#H#+110#S#@11#T#100#I#@10#A#1#T#10#P#+1#T#100#I#@101#S#1#T#101#C#0#Q#111#I#@10#R#0#I#10#T#y1#I#y0#p#0#I#y1#m#y1#T#0#q#0#C#@0#H#+1110#I#y0#T#10#I#y1#T#11#K#11#I#@100#C#0#Q#+10#I#0#R#0#I#y1#A#1#T#y1#P#-10101#I#1#R#0#I#10#T#y0#I#y0#C#111100#G#+1101#I#y0#T#y1#y#1#K#11101#y#1111111111111111#C#0#B#+10#I#y0#.#0#I#y0#A#1#T#y0#P#-1111#R#0#!", view: "source" },
@@ -205,6 +205,8 @@ for (const name of ["click", "keyup"]) $("source").addEventListener(name, () => 
 // ---- running it ----
 
 let output = null, position = 0, latest = true, replay, ticking, queue = [], drawn = 0, wake = null;
+// A program for the screen of docs/screen.md has its own keys, and goes on by itself when it sets a pace
+let keys = new Screen.Keyboard(), onward = null, going = true, shown = 0;
 
 const letters = () => $("reads").value === "letters";
 const live = () => Boolean(cpu) && $("ends").value === "wait";
@@ -214,12 +216,12 @@ const values = text => letters() ? [...text].map(c => c.codePointAt(0)) : text.s
 });
 
 function rest() {                                       // stop whatever moves by itself
-  clearInterval(replay); clearInterval(ticking);
-  replay = ticking = null;
+  clearInterval(replay); clearInterval(ticking); clearTimeout(onward);
+  replay = ticking = onward = null;
   $("replay").textContent = "Replay"; $("play").textContent = "Play";
 }
 function stop() {
-  run++; cpu = null; wake = null; queue = [];
+  run++; cpu = null; wake = null; queue = []; keys.clear();
   rest();
   $("run").textContent = "Run";
   controls();
@@ -228,15 +230,25 @@ function controls() {
   const on = live();
   $("send").hidden = $("play").hidden = $("pad").hidden = $("hint").hidden = !on;
   for (const name of ["reads", "ends", "engine"]) $(name).disabled = Boolean(cpu);
-  $("hint").textContent = letters() ? "Click the screen and type. The arrows send w, a, s and d, and Play sends a dot again and again."
+  $("hint").textContent = screen() ? "Click the screen and use the arrows, Space, Enter, letters and digits."
+    : letters() ? "Click the screen and type. The arrows send w, a, s and d, and Play sends a dot again and again."
     : "Click the screen and use the arrows, which send 1 up, 2 right, 3 down and 4 left, or type a digit. Play sends 0 again and again.";
+}
+
+const screen = () => Boolean(output) && ($("writes").value === "screen" || $("writes").value === "auto" && !Output.sizeIn($("source").value) && output.screen.meant);
+const paced = () => live() && screen() && output.screen.pace > 0;
+// The next turn of a program that goes on by itself, when its picture has been up for long enough
+function ahead() {
+  $("play").textContent = "Pause";
+  clearTimeout(onward);
+  onward = setTimeout(() => { onward = null; if (wake && paced()) { latest = true; queue.push(keys.next()); wake(); } }, Math.max(0, output.screen.pace - (performance.now() - shown)));
 }
 
 function start() {
   if (cpu) { stop(); $("stats").textContent = "Stopped."; return; }
   const mine = ++run, tm = $("engine").value === "tm", waits = $("ends").value === "wait";
   let read = 0;
-  output = new Output(); position = 0; latest = true;
+  output = new Output(); position = 0; latest = true; going = true; shown = performance.now();
   try {
     const [code, data] = result.word.split("!");
     const word = code + "!" + [...(data ? [data] : []), ...values($("input").value).map(n => n.toString(2))].join(";");
@@ -257,6 +269,7 @@ function start() {
     if (mine !== run) return;
     wake = null;
     try {
+      if (cpu.status === "waiting") shown = performance.now();
       const end = performance.now() + 12;
       do {
         if (cpu.status === "waiting" && queue.length) cpu.feed(tm ? queue.shift() : Number(queue.shift()));
@@ -276,11 +289,14 @@ function start() {
     if (cpu.status === "waiting" && !full) {
       $("stats").textContent = "Waiting for you after " + count() + ".";
       wake = turn;
+      controls();
+      if (paced() && going) ahead();
+      else if (screen()) { $("play").textContent = "Play"; if (keys.queue.length) { queue.push(keys.next()); turn(); } }
       return;
     }
     $("stats").textContent = (full ? "Stopped, that is a lot of output: " : cpu.status === "halted" ? "Finished after " : `Ended (${cpu.status}) after `) + count() + ".";
     stop();
-    if (!waits && size() && !$("timeline").hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches) movie();
+    if (!waits && (size() || screen()) && !$("timeline").hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches) movie();
   };
   draw();
   turn();
@@ -295,6 +311,13 @@ function send(list) {
 }
 const KEYS = { ArrowUp: ["w", 1], ArrowRight: ["d", 2], ArrowDown: ["s", 3], ArrowLeft: ["a", 4], Enter: ["\n"] };
 function press(key) {
+  if (screen()) {
+    const n = Screen.key(key);
+    if (n === undefined) return false;
+    keys.press(n);
+    if (onward === null && wake) { latest = true; queue.push(keys.next()); wake(); }
+    return true;
+  }
   const [letter, digit] = KEYS[key] ?? (key.length === 1 ? [key, /\d/.test(key) ? +key : undefined] : []);
   const value = letters() ? letter?.codePointAt(0) : digit;
   if (value === undefined) return false;
@@ -326,11 +349,15 @@ function draw() {
   position = Math.min(position, frames - 1);
   const frame = output?.frame(kind, area, position) ?? "";
   if (kind === "tiles" && !Output.grid(frame)) kind = "text";
-  canvas.hidden = kind !== "picture" && kind !== "tiles";
+  canvas.hidden = kind !== "picture" && kind !== "tiles" && !(kind === "screen" && frame.picture);
   pre.hidden = !canvas.hidden;
-  canvas.classList.toggle("fill", kind === "picture");
+  canvas.classList.toggle("fill", kind === "picture" || kind === "screen");
   let caption = "";
   if (kind === "picture") caption = Output.picture(canvas, frame, area, output.top);
+  else if (kind === "screen") {
+    if (frame.picture) { Screen.paint(canvas, frame.picture); caption = frame.text.trim().replace(/\n+| {2,}/g, " · "); }
+    else pre.textContent = frame.text;
+  }
   else if (kind === "tiles") caption = Output.tiles(canvas, frame);
   else if (kind === "numbers" && !/[^\d\s]/.test(frame) && output.words.length <= 2000) pre.replaceChildren(...frame.trim().split(/\s+/).filter(Boolean).map(n => {
     const box = document.createElement("b");
@@ -355,7 +382,7 @@ function movie() {
   replay = setInterval(() => {
     position = (position + 1) % (+$("position").max + 1);
     draw();
-  }, 110);
+  }, screen() && output.screen.pace || 110);
 }
 $("replay").onclick = () => { if (replay) rest(); else movie(); };
 $("send").onclick = () => {
@@ -363,6 +390,13 @@ $("send").onclick = () => {
 };
 $("input").onkeydown = event => { if (event.key === "Enter") { if (live()) $("send").onclick(); else if (!cpu && result) start(); } };
 $("play").onclick = () => {
+  if (screen()) {                                       // the program says how fast
+    going = onward === null;
+    rest();
+    if (going && wake) { if (paced()) ahead(); else { queue.push(0); wake(); } }
+    $("screen").focus({ preventScroll: true });
+    return;
+  }
   if (ticking) { rest(); return; }
   rest();
   $("play").textContent = "Pause";
@@ -371,9 +405,13 @@ $("play").onclick = () => {
 };
 $("screen").onkeydown = event => {
   if (event.ctrlKey || event.altKey || event.metaKey || !live()) return;
-  if (press(event.key)) event.preventDefault();
+  if (event.repeat && screen()) event.preventDefault();
+  else if (press(event.key)) event.preventDefault();
 };
-for (const button of $("pad").children) button.onclick = () => press(button.dataset.key);
+const letGo = event => keys.release(Screen.key(event.key));
+document.addEventListener("keyup", letGo);
+window.addEventListener("blur", () => keys.clear());
+for (const button of $("pad").children) button.onclick = () => { press(button.dataset.key); keys.release(Screen.key(button.dataset.key)); };
 $("writes").onchange = () => {
   if ($("writes").value === "picture" && output && !$("w").value) {
     const side = Math.max(1, Math.round(Math.sqrt(Math.min(output.words.length, 1 << 20))));
@@ -385,7 +423,7 @@ $("writes").onchange = () => {
 for (const name of ["w", "h", "more"]) $(name).oninput = () => { latest = true; draw(); };
 $("reads").onchange = controls;
 // Nothing plays where nobody can see it
-new IntersectionObserver(entries => { if (!entries.at(-1).isIntersecting && (ticking || replay)) rest(); }).observe($("screen"));
+new IntersectionObserver(entries => { if (!entries.at(-1).isIntersecting && (ticking || replay || onward !== null)) { going = false; rest(); } }).observe($("screen"));
 
 // ---- the page ----
 

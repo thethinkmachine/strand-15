@@ -22,19 +22,24 @@ def test_arcade_data():
     assert (ROOT / "site/arcade-data.js").read_text(encoding="utf-8") == generate()
 
 
-def frames(game, keys, size):
-    word = load(str(ROOT / "programs" / (game + ".c"))).word(keys)
-    state = emulate(word)
-    assert state.status == "halted"
-    out = [int(n, 2) for n in state.output.split(";") if n]
-    assert len(out) % size == 0
-    return [out[i:i+size] for i in range(0, len(out), size)]
+def variables(game, state, *wanted):
+    """The variables of a compiled game, read from RAM as it stopped. An array comes as a list."""
+    at, found = 0, {}
+    for line in compile_source((ROOT / "programs" / (game + ".c")).read_text(encoding="utf-8")).splitlines():
+        kind, *names = line.split() or [""]
+        if kind == ".array":
+            found[names[0]] = [state.ram.get(at + i, 0) for i in range(int(names[1]))]
+            at += int(names[1])
+        elif kind == ".var":
+            found |= {name: state.ram.get(at + i, 0) for i, name in enumerate(names)}
+            at += len(names)
+    return [found["g_" + name] for name in wanted]
 
 
-def letters(game, keys):
-    state = emulate(load(str(ROOT / "programs" / (game + ".c"))).word(map(ord, keys)))
+def play(game, keys):
+    state = emulate(load(str(ROOT / "programs" / (game + ".c"))).word(keys))
     assert state.status == "halted"
-    return "".join(chr(int(n, 2)) for n in state.output.split(";") if n)
+    return state
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="JavaScript tests need Node")
@@ -55,26 +60,63 @@ def test_city_pictures():
 
 def test_trench_fire():
     def score(keys):
-        return max(turn[1200] for turn in frames("trench", keys, 1206))
+        return int(pictures(play("trench", keys).output)[-1][1].split()[3])     # the best so far
     assert score([16]*110) >= score([0]*110) + 10
 
 
-def test_marble_jump():
-    turns = frames("marble", [4] + [0]*20, 1206)
+def commands(output):
+    """The commands of docs/screen.md on a tape, each with its numbers"""
+    numbers, at = [int(n, 2) for n in output.split(";") if n], 0
+    while at < len(numbers):
+        command, at = numbers[at], at + 1
+        assert command < 17
+        count = [0, 2, 1, 4, 0, 2, 4, 4, 3, 3, 3, 0, 4, 2][command] if command < 14 else numbers[at]
+        at += command > 13
+        assert at + count <= len(numbers)
+        yield command, numbers[at:at + count]
+        at += count
 
-    def top(frame):  # the highest line with the marble's shine
-        return min(y for y in range(30) if 0xffd4 in frame[40*y:40*y + 40])
-    heights = [top(turn) for turn in turns]
+
+def test_marble_jump():
+    heights = [numbers[2] for command, numbers in commands(play("marble", [4] + [0]*20).output) if command == 12]    # the marble is a shape
+    assert len(heights) == 22
     assert min(heights) < heights[0] - 5 and heights[-1] == heights[0]
 
 
+def pictures(output):
+    """What a game drew with boxes, by the commands of docs/screen.md: the colour of each square of 16 pixels, the text and the pace."""
+    squares, inside, text, pace, colour, shown = {}, False, "", 0, 2, []
+    for command, more in commands(output):
+        if command == 0:
+            shown.append((dict(squares), text, pace))
+        elif command == 2:
+            colour, = more
+        elif command == 6 and not inside:
+            squares[more[1] + more[0] // 16] = colour
+        elif command in (10, 11):
+            inside = command == 10
+        elif command == 12:                                     # two rows of the empty floor
+            squares = {n: c for n, c in squares.items() if not more[2] <= n < more[2] + 32}
+        elif command == 15:
+            text = (text + "".join(map(chr, more))).split("\f")[-1]
+        elif command == 16:
+            pace, = more
+    return shown
+
+
 def test_snake():
-    turns = frames("snake", [4] + [0]*10 + [1, 5], 199)
-    assert turns[1][-3] == 2  # no reversing
-    assert turns[5][192:197] == [1, 1, 1, 0, 2]  # ate one fruit
-    assert turns[11][195] == 1  # wall
-    assert turns[12] == turns[11]  # the game is over
-    assert turns[13][192:196] == [0, 1, 1, 0]  # a new game keeps the best score
+    keys = [1] + [0]*10 + [4, 32]
+    state = emulate(load(str(ROOT / "programs/snake.c")).word(keys))
+    turns = pictures(state.output)
+    assert state.status == "halted" and len(turns) == 14
+    skin, stripe, head, fruit, crash = 16, 32, 48, 64, 112
+    assert turns[0] == ({82: skin, 83: skin, 84: skin, 85: head, 90: fruit}, "Score 0  Best 0  Level 1", 280)
+    assert turns[1][0][86] == head and turns[1][0][85] in (skin, stripe)     # no reversing
+    assert turns[5][1] == "Score 1  Best 1  Level 1"
+    assert turns[11][0][95] == crash and turns[11][2] == 0                   # the wall, and now it waits
+    assert turns[11][1].endswith("Game over. Enter starts a new game.")
+    assert turns[12] == turns[11]
+    assert turns[13] == (turns[0][0], "Score 0  Best 1  Level 1", 280)
 
 
 @pytest.mark.parametrize(("moves", "expected"), [
@@ -83,52 +125,80 @@ def test_snake():
     ("E2e4 e9e4 e2 f2f3 e7e5 g2g4 d8h4", "Checkmate. Black wins!"),
 ])
 def test_chess(moves, expected):
-    assert expected in letters("chess", moves)
+    state = emulate(load(str(ROOT / "programs/chess.c")).word(32 if c == " " else ord(c) for c in moves + " "))
+    page = pictures(state.output)[-1][1]
+    assert state.status == "halted" and expected in page.splitlines()
+
+
+def test_chess_page():
+    state = emulate(load(str(ROOT / "programs/chess.c")).word([*map(ord, "e2e4"), 32, 32]))
+    first, *typed, moved, played = [page for _, page, _ in pictures(state.output)]
+    assert first.endswith("A move is like e2e4. Enter plays one for you.\nWhite to move\n")
+    assert [page.removeprefix(first) for page in typed] == ["e", "e2", "e2e", "e2e4"]
+    assert moved.splitlines()[-2:] == ["Last move e2e4", "Black to move"] and played.endswith("White to move\n")
 
 
 def test_lantern_deep():
-    start, *turns = letters("rogue", "aadda").split("\f")
+    program = load(str(ROOT / "programs/rogue.c"))
+
+    def play(keys):
+        state = emulate(program.word(keys))
+        assert state.status == "halted"
+        return [text.splitlines() for _, text, _ in pictures(state.output)]
+    start, *turns = play([1, 1, 2, 2, 1])
     assert len(turns) == 3  # walking into a wall takes no turn
-    assert [page.splitlines()[1].index("@") for page in (start, *turns)] == [1, 2, 3, 2]
+    assert [page[1].index("@") for page in (start, *turns)] == [1, 2, 3, 2]
+    # The keys as digits: a way out, and a way to end
+    escape = ("2282884882218422184418888822288282888888418488222222288412212222284422814828222818822288"
+              "88228828222824288882282882222488222822882821128442222228888228242882822448288422188888882")
+    death = ("41221128882288221828888822824888122488188828882228881222288888281182824848112222228882228822822822222888822828122"
+              "222242221188228822428822128841222824822222481228888888882182444842222428822288222882124888822844222112222881888228")
+    assert play(map(int, escape))[-1][12:] == ["HP 3  Gold 15  Floor 3", "Escaped with 15 gold!"]
+    assert play(map(int, death))[-1][12:] == ["HP 0  Gold 18  Floor 3", "The lantern goes dark."]
 
 
-def test_maze():
-    program = load(str(ROOT / "programs/maze.c"))
-    names = compile_source((ROOT / "programs/maze.c").read_text(encoding="utf-8")).split(".array g_map 256")[0]
-    start = sum(int(line.split()[2]) if line.startswith(".array") else len(line.split()) - 1
-                for line in names.splitlines() if line.startswith((".array", ".var")))
-    for seed in range(12):
-        state = emulate(program.word([seed]))
-        grid = [state.ram.get(start + i, 0) for i in range(256)]
-        assert sorted(cell for cell in grid if cell in (2, 3)) == [2, 2, 2, 3]
-        # Everything but the exit can be reached without going through it, and the outside is closed.
-        reached, todo = {17}, [17]
-        while todo:
-            at = todo.pop()
-            assert 0 < at % 16 < 14 and 0 < at // 16 < 14
-            for cell in (at + 1, at - 1, at + 16, at - 16):
-                if grid[cell] in (0, 2) and cell not in reached:
-                    reached.add(cell)
-                    todo.append(cell)
-        assert reached == {i for i in range(240) if i % 16 < 15 and grid[i] in (0, 2)}
-        assert 220 in reached and grid[221] == 3
+@pytest.mark.parametrize("skipped", range(8))
+def test_maze(skipped):
+    grid, = variables("maze", play("maze", [ord("n")]*skipped), "map")
+    assert sorted(cell for cell in grid if cell in (2, 3)) == [2, 2, 2, 3]
+    # Everything but the exit can be reached without going through it, and the outside is closed.
+    reached, todo = {17}, [17]
+    while todo:
+        at = todo.pop()
+        assert 0 < at % 16 < 14 and 0 < at // 16 < 14
+        for cell in (at + 1, at - 1, at + 16, at - 16):
+            if grid[cell] in (0, 2) and cell not in reached:
+                reached.add(cell)
+                todo.append(cell)
+    assert reached == {i for i in range(240) if i % 16 < 15 and grid[i] in (0, 2)}
+    assert 220 in reached and grid[221] == 3
 
 
 def test_maze_walk():
-    turns = frames("maze", [0, 2, 3, 1, 4, 1, 5], 1286)
-    assert turns[1][-6:] == [0x1800, 0x1800, 15, 0, 0, 1]
-    assert turns[2] == turns[0]  # turning back
-    assert turns[3][-6:-4] == [0x2000, 0x1800]
-    assert turns[4] == turns[0]  # stepping back
-    assert turns[6][-1] == 1 and turns[6][:1280] != turns[0][:1280]  # another maze
+    keys = [1, 2, 4, 8, ord("n")]
+    after = [variables("maze", play("maze", keys[:n]), "px", "py", "ang", "map") for n in range(6)]
+    assert after[0][:3] == [0x1800, 0x1800, 0]
+    assert after[1][:3] == [0x1800, 0x1800, 15]
+    assert after[2] == after[0]  # turning back
+    assert after[3][:3] == [0x2000, 0x1800, 0]
+    assert after[4] == after[0]  # stepping back
+    assert after[5][3] != after[0][3]  # another maze
+    turns = "\n".join(f"{c} {n}" for c, n in commands(play("maze", keys).output)).split("\n0 []")[:-1]
+    assert len(turns) == 6 and turns[2] == turns[4] and turns[5] != turns[4]
 
 
 def test_sunrift_rgb():
-    start, mined, placed = frames("sunrift", [36, 0, 1, 109, 112], 384)
-    assert start[-3:] == [0, 5, 0]
-    assert mined[-3:] == [1, 2, 1]
-    assert placed[-3:] == [1, 1, 2]
-    assert all(max(frame[:375]) < 65536 for frame in (start, mined, placed))
+    lines, texts = [], []
+    for command, numbers in commands(play("sunrift", [36, 0, 1, 109, 112]).output):
+        if command == 14:
+            lines.append(numbers)
+        elif command == 15:
+            texts.append("".join(map(chr, numbers)))
+    assert [line[:5] for line in lines] == [[0, row, 25, 1, 0] for row in range(15)]*3
+    assert all(len(line) == 30 and max(line) < 65536 for line in lines)
+    pages = [page.splitlines() for page in "".join(texts).split("\f")[1:]]
+    assert [page[0][:13] for page in pages] == ["Sunstones 0/3", "Sunstones 1/3", "Sunstones 1/3"]
+    assert [page[2] for page in pages] == ["Aim at a sunstone", "Mined", "Placed shale"]
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="JavaScript tests need Node")

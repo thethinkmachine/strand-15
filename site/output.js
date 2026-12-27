@@ -14,12 +14,23 @@ class Output {
   plain = true;                                         // could every word be a letter?
   rest = "";
   top = 0;                                              // the largest word
+  screen = new Screen();                                // the same as commands for a screen, docs/screen.md
+  shots = [];                                           // its pictures, or the last of them if there are many
+  constructor() {
+    let size = 0;
+    this.screen.onshow = shot => {
+      this.shots.push(shot);
+      size += shot.picture?.pixels.length ?? 0;
+      while (size > 6e7 && this.shots.length > 1) size -= this.shots.shift().picture?.pixels.length ?? 0;
+    };
+  }
 
   // raw: more of the output tape. A word may still be half written, unless this is the end.
   add(raw, end) {
     raw = this.rest + raw;
     const whole = end ? raw.length : raw.lastIndexOf(";") + 1;
     this.rest = raw.slice(whole);
+    this.screen.add(raw.slice(0, whole));
     const text = [], numbers = [];
     for (const [symbol, bits] of raw.slice(0, whole).matchAll(/([01]+);|[^]/g)) {
       if (bits === undefined) {
@@ -41,6 +52,7 @@ class Output {
   // size: [width, height, words after each picture], if the program says so
   guess(size) {
     if (size) return "picture";
+    if (this.screen.meant) return "screen";
     if (!this.words.length) return "text";
     if (!this.plain || !/[ \n\f]/.test(this.text)) return "numbers";
     return grid(this.frame("text", null, this.frames("text") - 1)) ? "tiles" : "text";
@@ -51,10 +63,12 @@ class Output {
     return this.split;
   }
   frames(kind, size) {
+    if (kind === "screen") return Math.max(1, this.shots.length);
     if (kind === "picture") return Math.max(1, Math.ceil(this.words.length / (size[0] * size[1] + size[2])));
     return kind === "numbers" ? 1 : this.pages().length;
   }
   frame(kind, size, i) {
+    if (kind === "screen") return this.shots[i] ?? this.screen;
     if (kind === "numbers") return this.numbers;
     if (kind !== "picture") return this.pages()[i] ?? "";
     const count = size[0] * size[1], stride = count + size[2];
