@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>STRAND-15</title>
-<meta name="claude:search" content="The website of STRAND-15, a computer built as a 15-tape Turing machine. Visitors run the real machine in the browser: write assembly, watch all 15 tapes move, and play twelve games: an open city with cars, boats and police, five fast 3D ones (a canyon flight, a space trench, a night rally, a tunnel and a rolling marble), a 3D maze, a flying and building game, Snake, a racing game, a dungeon and chess. A lab has 19 more programs, from ELIZA and Conway’s Life to a compiler that compiles itself. An operating system, Spindle 2, boots on the same tapes, with a desktop and a shell. Also explains the design, the 43 instructions and how to install it. Marigold and crimson, with the 15 tapes moving on the first screen.">
+<meta name="claude:search" content="The website of STRAND-15, a computer built as a 15-tape Turing machine. Visitors run the real machine in the browser: write assembly, watch all 15 tapes move, and play twelve games: an open city with cars, boats and police, five fast 3D ones (a canyon flight, a space trench, a night rally, a tunnel and a rolling marble), a 3D maze, a flying and building game, Snake, a racing game, a dungeon and chess. A lab has 19 more programs, from ELIZA and Conway’s Life to a compiler that compiles itself. An operating system, Spindle 3, boots on the same tapes, with a desktop and a shell. Also explains the design, the 43 instructions and how to install it. Marigold and crimson, with the 15 tapes moving on the first screen.">
 <meta name="description" content="A computer with registers, RAM, a stack and 43 instructions, built from nothing but a 15-tape Turing machine. Run it in your browser.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="STRAND-15">
@@ -107,7 +107,7 @@
     <p class="thought">OK, it sorts numbers.</p>
     <div class="heading">
       <h2>It also boots its own operating system</h2>
-      <p>Spindle 2 is a kernel with files, processes, a shell and a desktop. To the machine it is just another program on the first tape. Click the screen and watch the tapes answer.</p>
+      <p>Spindle 3 is a kernel with files, processes, a shell and a desktop. To the machine it is just another program on the first tape. Choose Build Pulse to watch the machine compile an app on a temporary tape. Then click inside its window to move the slider.</p>
     </div>
   </div>
   <div class="band horizon">
@@ -143,7 +143,7 @@
     <div class="ideas">
       <article>
         <h3>STRAND/OS, the desktop</h3>
-        <p>Windows to drag, a file manager, Notes, Paint, a spreadsheet, chess, and an editor that compiles what you type. Menu has the rest, and Esc closes a window. The chess button uses Fast CPU, because the tapes need seconds for each move.</p>
+        <p>Windows to drag, a file manager, Notes, Paint, a spreadsheet, chess, and an editor that compiles what you type. Menu has the rest. Try windows opens a demo on a temporary tape. Click SPINDLE to cycle through windows, including minimized ones. Esc closes the front window. The chess button uses Fast CPU, because the tapes need seconds for each move.</p>
         <div class="actions" id="os-apps"></div>
       </article>
       <article>
@@ -152,9 +152,11 @@
         <div class="actions" id="os-scripts"></div>
       </article>
       <article>
-        <h3>Spindle 2, the kernel under both</h3>
+        <h3>Spindle 3, the kernel under both</h3>
         <p>It holds its own assembler, so it can rebuild itself, symbol for symbol. It also boots inside a STRAND-15 that runs on STRAND-15. Both use Fast CPU.</p>
-        <div class="actions"><button class="button plain" id="os-make">Rebuild itself</button><button class="button plain" id="os-guest">Boot inside itself</button><button class="button plain" id="os-word">Download .word</button></div>
+        <div class="actions"><button class="button plain" id="os-make">Rebuild itself</button><button class="button plain" id="os-guest">Boot inside itself</button></div>
+        <p>In AutomataStudio 4.1, open the machine first. Then open the OS word in that same tab and choose Play. You can also load any game word on this machine.</p>
+        <div class="actions"><button class="button plain" id="os-machine">1. Machine .automasm</button><button class="button plain" id="os-word">2. OS .word</button></div>
         <p id="os-result" role="status"></p>
         <div class="actions"><button class="button plain" id="os-install" hidden>Boot the rebuilt kernel</button><button class="button plain" id="os-leave" hidden>Leave the inner machine</button></div>
       </article>
@@ -165,7 +167,7 @@
         <div>
           <h3>No Linux or Windows under it</h3>
           <p>The same kernel builds into a 64 MB disk image that starts straight from x86-64 UEFI firmware. It opens with this menu.</p>
-          <pre class="firmware">STRAND-15    /    SPINDLE 2     x86-64 UEFI
+          <pre class="firmware">STRAND-15    /    SPINDLE 3     x86-64 UEFI
 
 1  UX  15-tape machine    2  Desktop  15-tape machine
 3  UX  Fast CPU           4  Desktop  Fast CPU
@@ -203,14 +205,20 @@ qemu-system-x86_64 -machine q35 -m 256M -net none \
           <h3>Replay</h3>
           <p>Every key and click since boot, again, up to where you put the slider. It uses a temporary tape.</p>
           <div class="timeline"><input id="os-position" type="range" min="0" max="0" value="0" aria-label="Event"><output id="os-eventnum">0</output></div>
-          <div class="actions"><button class="button plain" id="os-rewind">Replay to here</button></div>
+          <div class="actions"><button class="button plain" id="os-rewind">Replay to here</button>
+            <button class="button plain" id="os-mark">Bookmark</button><button class="button plain" id="os-return" disabled>Return to bookmark</button>
+          </div>
+          <p>A session file includes the starting tape and every keystroke. Only share it if those can be public. Open trusted files from this build on a temporary tape.</p>
+          <div class="actions"><button class="button plain" id="os-save-session">Save session</button><button class="button plain" id="os-load-session">Open session</button></div>
+          <input type="file" hidden id="os-session-file" accept=".json">
           <h3>Cable</h3>
           <label><input id="os-cable" type="checkbox"> Connect to this page in other tabs</label>
           <p>Then <code>chat hello</code> in one shell, and <code>inbox</code> in the other.</p>
         </div>
         <div>
           <h3>Kernel assembly</h3>
-          <label for="os-listing">Change it and press Rebuild itself <textarea id="os-listing" spellcheck="false"></textarea></label>
+          <p id="os-edit">Change it and press Rebuild itself</p>
+          <pre class="listing" id="os-listing" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-labelledby="os-edit" spellcheck="false"></pre>
           <div class="actions"><button id="os-stock" class="button plain">Original kernel</button></div>
         </div>
       </div>

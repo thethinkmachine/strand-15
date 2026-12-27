@@ -15,6 +15,14 @@ def test_the_shipped_file_is_what_the_source_builds():
     assert SHIPPED.read_text() == image.text(), "run: strand15 image"
 
 
+def test_the_screen_and_the_keys_are_the_ones_in_the_guide():
+    plain, lines = image.text().splitlines(), list(image.studio_lines())
+    assert [line for line in image.text(screen=True).splitlines() if line not in lines] == plain
+    guide = (SHIPPED.parent.parent / "docs/screen.md").read_text(encoding="utf-8").splitlines()
+    assert lines[-1] in guide
+    assert any(line in lines[-4] for line in guide if line.startswith("show tape 10"))
+
+
 def test_the_file_reads_back_as_the_same_machine(machine):
     again = automasm.read(SHIPPED.read_text())
     assert again.rules == machine.rules

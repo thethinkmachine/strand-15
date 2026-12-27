@@ -1,5 +1,7 @@
 """Boot the actual Spindle ROM, including a rebuild through the kernel's assembler."""
 
+import base64
+import gzip
 import json
 import os
 import re
@@ -10,6 +12,8 @@ import time
 from pathlib import Path
 
 import pytest
+
+from cpu import image
 
 ROOT = Path(__file__).resolve().parents[1]
 S = ROOT / "spindle"
@@ -44,6 +48,7 @@ def boot(exe, engine, script="", image=None, mode=0, trace=False):
 def test_rom_is_current(rom):
     data = (ROOT / "site/spindle-data.js").read_text().split("const BOOT = ")[1]
     bootdata = json.loads(data.rstrip(";\n"))
+    assert gzip.decompress(base64.b64decode(bootdata["machine"])) == image.text(screen=True).encode()
     assert bootdata["rom"] == rom
     assert bootdata["guest"] == (OUT / "guest.word").read_text()
     assert bootdata["source"] == (OUT / "kernel.s").read_text()
@@ -170,3 +175,70 @@ def test_free_inodes(cli):
     output = boot(cli, 1, "df\ntouch hello\ndf\nrm hello\ndf\nshutdown\n")
     rows = [line for line in output.splitlines() if line[:1].isdigit()]
     assert rows == ["53 0 0", "52 0 1", "53 0 2"]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Needs Node")
+def test_desktop_transition_budgets():
+    subprocess.run(["node", "bench.cjs"], cwd=S, check=True, timeout=100)
+
+
+def test_edit_and_history_three_engines(cli):
+    # Cross the six-row viewport, backspace, then compare complete Screen commands.
+    keys = "3one\ntwo\nthree\nfour\nfive\nsix\n\x7f"
+    streams = [boot(cli, e, keys, mode=1, trace=True) for e in range(3)]
+    assert streams[0] == streams[1] == streams[2]
+    keys = "echo first\necho second\necho draft\x04\x04\x08\x08\nshutdown\n"
+    values = [boot(cli, e, keys) for e in range(3)]
+    assert values[0] == values[1] == values[2]
+    assert "\ndraft\n" in values[0]
+
+
+@pytest.mark.parametrize("engine", [1, 2])
+def test_spindle_apps(cli, engine):
+    log = boot(cli, engine, """write src 'int main(){int a=1;int i=1;while(i<=5){a=a*i;i=i+1;}if(a==120){return a;}else{return 7;}}'
+app src fact
+./fact
+pkg add fact result
+result
+write broken 'int main(){return q+3;}'
+app broken fact
+./fact
+write mixed 'int main(){clear(1);print(2);return 0;}'
+app mixed wrong
+write bug 'int main(){return 4/0;}'
+app bug crash
+./crash
+free
+shutdown
+""")
+    assert log.count("ACC 120") == 3
+    assert log.count("Compile error near byte") == 2
+    assert "Application fault" in log and "960\n" in log
+
+
+@pytest.mark.parametrize("engine", [1, 2])
+def test_app_jobs_and_persistence(cli, tmp_path, engine):
+    disk = tmp_path / "jobs.tap"
+    log = boot(cli, engine, """write s 'int main(){int a=73;int b=recv();print(a+b);return b;}'
+app s receive
+spawn receive
+fork 1
+swapout 1 saved
+send 2 0
+run 20
+shutdown
+""", disk)
+    assert "\n73\n" in log and "Error." not in log
+    log = boot(cli, engine, "swapin saved\nsend 1 4\nrun 20\nfree\nshutdown\n", disk)
+    assert "\n77\n" in log and "960\n" in log
+    log = boot(cli, engine, "write receive changed\nswapin saved\nshutdown\n", disk)
+    assert "Error." in log
+
+
+def test_recover_and_move(cli, tmp_path):
+    disk = tmp_path / "files.tap"
+    boot(cli, 1, "mkdir work\nwrite draft hello\nmv draft work/note\nrm work/note\nshutdown\n", disk)
+    log = boot(cli, 2, "trash\nrecover 12\ncat work/note\nmv work work/loop\nshutdown\n", disk)
+    assert "12 note 5" in log and "Restored" in log and "\nhello\n" in log and "Error." in log
+    log = boot(cli, 1, "rm work/note\nwrite work/note new\nrecover 12\ncat work/note\ncompact\ntrash\nshutdown\n", disk)
+    assert "Error." in log and "\nnew\n" in log and "# trash\n# shutdown" in log

@@ -133,5 +133,6 @@ def test_keys_line():
     found = re.findall(r'(?:(\w+)|"((?:[^"\\]|\\.)+)") as "([01]+);"', GUIDE)
     keys = {re.sub(r"\\(.)", r"\1", mark) or name: bits for name, mark, bits in found}
     want = {"nothing": 0, "left": 1, "right": 2, "up": 4, "down": 8, "space": 16, "enter": 32}
+    want |= {"backspace": 127, "escape": 128, "tab": 129, "mouse": 130}
     want |= {chr(n): n for n in range(33, 127) if not 65 <= n <= 90}
     assert {k: int(v, 2) for k, v in keys.items()} == want

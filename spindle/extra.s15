@@ -77,6 +77,14 @@ void streams(){
 // S15X source-level trace interpreter. Native execution uses EMIT and LOAD.
 void traceapp(word id,word budget){
     word i,s=id*256,d=0,c,v,x=0,r=0;
+    if(format3(id)==1){
+        i=start3(id,1);if(!i){fail();return;}
+        vmtrace=cmd==KEY("debug");
+        slice3(i,budget && budget<=512?budget:512,0);vmtrace=0;
+        if(!err && !task[i]){say("ACC ");num(outcome[i]);newline();}
+        if(task[i]){say("Stopped at PC ");num(pc[i]);newline();finish(i);}
+        say("Operations ");num(used[i]);newline();return;
+    }
     if(!readable(id) || tab[id]!=1 || length[id]<6 || length[id]%3 ||
        raw[s]!='S' || raw[s+1]!='1' || raw[s+2]!='X'){fail();return;}
     if(!budget)budget=84;
@@ -212,7 +220,7 @@ void extended(){
     }else if(cmd==KEY("repeat")){
         j=number(a);if(j>64){fail();return;}for(i=0;i<j;i++){copyline(b);newline();}
     }else if(cmd==KEY("banner"))say("S T R A N D   /   U X\n");
-    else if(cmd==KEY("about"))say("Spindle 2 / STRAND-15 / 43 opcodes / 15 tapes\n");
+    else if(cmd==KEY("about"))say("Spindle 3 / STRAND-15 / 43 opcodes / 15 tapes\n");
     else if(cmd==KEY("tapes")){say("TapeFS / reserved bytes including journal overhead\n");num(quota);newline();}
     else if(cmd==KEY("tty"))say("/dev/console\n");
     else if(cmd==KEY("sleep")){v=number(a);if(running)schedule(v);}

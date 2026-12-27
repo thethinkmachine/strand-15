@@ -55,6 +55,10 @@ test("Desktop", [257],true);
 test("On its own", [0,120,51,4,0],true);
 test("Shell",[256,...typed("calc 6 * 7\n")],true);
 if(process.argv.includes("--full")){
+  // Compare the optimized edit and focus paths at every read, including
+  // partial pointer packets. No clock or host-specific service is involved.
+  test("Notes and windows",[0,51,...typed("hello\nxy"),127,129,129,128,52,
+    130,60,60,1,130,62,60,1,130,82,60,1,130,82,60,0,128],true);
   const disk = test("TapeFS",[256,...typed("write first strand\ncat first\nshutdown\n")],false);
   test("Remount",[256,...typed("cat first\nshutdown\n")],false,disk);
   test("Compiler",[256,...typed("write src 'int main(){return 7*6;}'\ncc src res\n./res\nshutdown\n")],false);

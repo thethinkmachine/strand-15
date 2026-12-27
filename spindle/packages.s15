@@ -20,7 +20,7 @@ void packages(){
     if(h==KEY("remove")){removefile(named(b,3,0));return;}
     if(h!=KEY("add")){fail();return;}
     id=path(b,0);
-    if(!s15x(id)){fail();return;}
+    if(!s15x(id) && !format3(id)){fail();return;}
     t=named(line[tail]?tail:b,3,1);
     if(!t || t==id){fail();return;}
     readfile(id);flag[t]=5;
@@ -52,34 +52,56 @@ void revisions(){
 // Preserve a process's page while it sleeps on tape. Validate its image
 // timestamp when restoring to avoid resuming into unrelated program text.
 void swapping(){
-    word id,p=number(a),i,j,k,v;
+    word id,p=number(a),i,j,k,v,m=0,app;
     if(cmd==KEY("swapout")){
-        if(!p || p>15 || !task[p] || (uid && uid!=user[p])){fail();return;}
+        if(!p || p>15 || !task[p] || kind[p]==2 || (uid && uid!=user[p])){fail();return;}
         id=path(b,1);if(!id || id==task[p]){fail();return;}
-        put(83);put(87);put(task[p]);put(job[p]&255);put(job[p]>>8);put(pc[p]);put(ptr[p]);
+        if(kind[p])m=appbase(p)+256;
+        put(83);put(kind[p]?51:87);put(task[p]);put(job[p]&255);put(job[p]>>8);put(pc[p]);put(ptr[p]);
         put(priority[p]);put(used[p]&255);put(used[p]>>8);
         for(i=0;i<64;i++){
-            v=page[p*64+i];put(v&255);put(v>>8);
+            v=m?arena[m+i]:page[p*64+i];put(v&255);put(v>>8);
+        }
+        if(m){
+            put(blocked[p]);put(wake[p]&255);put(wake[p]>>8);
+            put(pendingmail[p]);put(mail[p]&255);put(mail[p]>>8);
         }
         if(!store(id,0))fail();else finish(p);
         count=0;return;
     }
     id=path(a,0);k=id*256;
-    if(!readable(id) || length[id]!=138 || raw[k]!=83 || raw[k+1]!=87 || raw[k+2]>=64 ||
-       raw[k+6]>=64 || !raw[k+7] || raw[k+7]>8){fail();return;}
+    app=raw[k+1]==51;
+    if(!readable(id) || length[id]!=(app?144:138) || raw[k]!=83 || (!app && raw[k+1]!=87) || raw[k+2]>=64 ||
+       raw[k+6]>(app?64:63) || !raw[k+7] || raw[k+7]>8){fail();return;}
     j=raw[k+2];
     if(stamp[j]!=raw[k+3]+256*raw[k+4] || raw[k+5]>length[j]){fail();return;}
+    if(format3(j)!=app || (app && (raw[k+5]<3 || raw[k+5]%3 || raw[k+5]>=length[j] ||
+       raw[k+6]<26 || raw[k+138]>2 || raw[k+141]>1))){fail();return;}
     p=launch(j);if(!p){fail();return;}
     pc[p]=raw[k+5];ptr[p]=raw[k+6];priority[p]=raw[k+7];used[p]=raw[k+8]+256*raw[k+9];
-    for(i=0;i<64;i++)page[64*p+i]=raw[k+10+i*2]+256*raw[k+11+i*2];
+    if(app){
+        m=appbase(p)+256;blocked[p]=raw[k+138];wake[p]=raw[k+139]+256*raw[k+140];
+        pendingmail[p]=raw[k+141];mail[p]=raw[k+142]+256*raw[k+143];
+    }
+    for(i=0;i<64;i++){
+        v=raw[k+10+i*2]+256*raw[k+11+i*2];
+        if(app)arena[m+i]=v;else page[64*p+i]=v;
+    }
     num(p);newline();
 }
 void duplicate(){
-    word p=number(a),j,q;
-    if(!p || p>15 || !task[p] || (uid && user[p]!=uid)){fail();return;}
+    word p=number(a),j,q,m,n;
+    if(!p || p>15 || !task[p] || kind[p]==2 || (uid && user[p]!=uid)){fail();return;}
+    if(job[p]!=stamp[task[p]]){fail();return;}
     q=launch(task[p]);if(!q){fail();return;}
-    for(j=0;j<256;j++)image[q*256+j]=image[p*256+j];
-    for(j=0;j<64;j++)page[q*64+j]=page[p*64+j];
+    if(kind[p]){
+        m=appbase(p)+256;n=appbase(q)+256;
+        for(j=0;j<64;j++)arena[n+j]=arena[m+j];
+        blocked[q]=blocked[p];wake[q]=wake[p];priority[q]=priority[p];
+    }else{
+        for(j=0;j<256;j++)image[q*256+j]=image[p*256+j];
+        for(j=0;j<64;j++)page[q*64+j]=page[p*64+j];
+    }
     pc[q]=pc[p];ptr[q]=ptr[p];parent[q]=p;job[q]=job[p];num(q);newline();
 }
 void basic(){
@@ -146,7 +168,7 @@ void morecmd(){
     else if(cmd==KEY("false"))err=1;
     else{
         id=named(scan,3,0);
-        if(s15x(id))loadapp(id,0);
+        if(s15x(id) || format3(id))loadapp(id,0);
         else{say("Unknown command. Try help.\n");err=1;}
     }
 }

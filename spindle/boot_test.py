@@ -65,7 +65,7 @@ def exercise(d, choice):
             if choice == 7:
                 waitfor(b"Boot verified REBUILT.S15")
             send(f"sendkey {choice}")
-            waitfor(b"SPINDLE 2")
+            waitfor(b"SPINDLE 3")
             if choice in (2, 4, 6):
                 for _ in range(70):
                     time.sleep(1)

@@ -1,0 +1,130 @@
+// Process monitor. Selection is keyed by pid, independent of the current row.
+word chosen,jobpage,killing;
+word shownjobs[4];
+void monitor(){
+    word i,j=0,k=0,p,n=0;
+    at(wx,wy,4);LABEL("PID PROGRAM   <    >");
+    for(i=1;i<16;i++)if(task[i] && (!uid || uid==user[i])){
+        if(n++<jobpage*4)continue;
+        if(j==4)break;
+        shownjobs[j]=i;p=wy+9+j*10;
+        if(i==chosen)rect(wx,p-1,105,9,2);
+        at(wx+1,p,0);digits(i);
+        at(wx+15,p,0);
+        for(k=0;k<10 && names[task[i]*16+k];k++)glyph(names[task[i]*16+k]);
+        at(wx+70,p,8);
+        if(blocked[i]==3){LABEL("WINDOW");}
+        else if(blocked[i]==4){LABEL("DONE");}
+        else if(blocked[i]==1){LABEL("PAUSED");}
+        else if(blocked[i]==2){LABEL("RECV");}
+        else if(wake[i]){LABEL("SLEEP");}
+        else{LABEL("READY");}
+        j++;
+    }
+    if(!j){at(wx,wy+20,0);LABEL("NO TASKS HERE");}
+    while(j<4)shownjobs[j++]=0;
+    at(wx,wy+50,4);
+    if(killing){LABEL("CANCEL     END TASK");}
+    else if(chosen && task[chosen] && kind[chosen]==2){LABEL("SHOW WINDOW");}
+    else if(chosen && task[chosen]){
+        if(blocked[chosen]==1){LABEL("RUN    STEP    KILL");}
+        else{LABEL("STOP   STEP    KILL");}
+    }else{LABEL("RUN 16    REFRESH");}
+}
+void taskclick(word x,word y){
+    word p=chosen;
+    if(y<8){
+        if(x<86){if(jobpage)jobpage--;}
+        else if(jobpage<3 && shownjobs[3])jobpage++;
+        chosen=0;killing=0;
+    }else if(y<48){
+        chosen=shownjobs[(y-8)/10];killing=0;
+    }else if(!p || !task[p] || (uid && uid!=user[p])){
+        if(!killing && x<45)schedule(16);
+        chosen=0;killing=0;
+    }else if(kind[p]==2){
+        raiseapp(27+p);redraw();return;
+    }else if(killing){
+        if(x>=52){finish(p);chosen=0;}
+        killing=0;
+    }else if(x>=72)killing=1;
+    else if(x>=32){
+        if(blocked[p]!=2){
+            blocked[p]=1;
+            if(wake[p])wake[p]--;else quantum(p);
+            tick++;
+        }
+    }else if(blocked[p]!=2)blocked[p]=blocked[p]==1?0:1;
+    if(p && task[p] && !blocked[p]){idlejobs=0;tray=1;tempo();}
+    window(6);frame();
+}
+// A removed regular file keeps its payload in the journal until its slot
+// is reused or compacted. Bit 7 of the tombstone distinguishes it from a
+// removed directory or link. A recovery is another committed inode update.
+word restorable(word id){
+    return id>=11 && id<64 && !tab[id] && (flag[id]&128) && (!uid || owner[id]==uid);
+}
+word recoverfile(word id){
+    word j,dir;
+    if(!restorable(id) || fault || quota>32480)return 0;
+    dir=par[id];
+    if(tab[dir]!=2 || (uid && owner[dir]!=uid && !(flag[dir]&2)))return 0;
+    for(j=0;j<16;j++){nm[j]=names[16*id+j];if(!nm[j])break;}
+    if(!nm[0] || j==16 || lookup(dir))return 0;
+    tab[id]=1;flag[id]&=7;commit(id);return !fault;
+}
+void recoverycmd(){
+    word i;
+    if(cmd==KEY("recover")){
+        if(recoverfile(number(a)))say("Restored\n");else fail();
+        return;
+    }
+    for(i=11;i<=highwater;i++)if(restorable(i)){
+        num(i);put(32);fname(i);put(32);num(length[i]);newline();
+    }
+}
+// Relocate an inode in a single journal record. Reject collisions and cycles.
+void renamefile(){
+    word id=path(a,4),dir=cwd,j=b,k,tmpdir;
+    if(id<=10 || !writable(id) || !writable(par[id]) || !line[b] || quota>32480){fail();return;}
+    while(line[j]>32)j++;
+    k=j;
+    while(k>b && line[k-1]!='/')k--;
+    if(k>b){
+        if(k==b+1)dir=1;
+        else{line[k-1]=0;dir=path(b,0);line[k-1]='/';}
+    }
+    if(tab[dir]!=2 || !writable(dir) || k==j || j-k>15){fail();return;}
+    tmpdir=dir;
+    while(tmpdir>1){if(tmpdir==id){fail();return;}tmpdir=par[tmpdir];}
+    for(j=0;line[k+j]>32;j++)nm[j]=line[k+j];
+    nm[j]=0;
+    if((nm[0]=='.' && (!nm[1] || (nm[1]=='.' && !nm[2]))) || lookup(dir)){fail();return;}
+    for(k=0;k<=j;k++)names[16*id+k]=nm[k];
+    par[id]=dir;commit(id);
+}
+
+// A user's preferred title colour and the positions of built-in windows.
+// Load once on entry. Never replace a file with an unrelated format.
+word layoutready,layoutstatus;
+void preferences(word saveit){
+    word i,id,s,x,y;
+    NAME(".desk000");
+    nm[5]+=uid/100;nm[6]+=uid/10%10;nm[7]+=uid%10;
+    id=lookup(2);s=id*256;
+    if(id && (tab[id]!=1 || owner[id]!=uid || length[id]!=58 ||
+       raw[s]!='D' || raw[s+1]!='3' || raw[s+2]!=uid)){layoutstatus=2;return;}
+    if(saveit){
+        if(!id)id=create(2,1);
+        if(!id || !writable(id)){layoutstatus=2;return;}
+        count=0;err=0;put('D');put('3');put(uid);put(shade);
+        for(i=1;i<=27;i++){put(px[i]);put(py[i]);}
+        flag[id]=0;layoutstatus=store(id,0)?1:2;count=0;return;
+    }
+    if(!id)return;
+    shade=raw[s+3]&7;
+    for(i=1;i<=27;i++){
+        x=raw[s+2+i*2];y=raw[s+3+i*2];
+        if(x<=42 && y>=11 && y<=31){px[i]=x;py[i]=y;}
+    }
+}

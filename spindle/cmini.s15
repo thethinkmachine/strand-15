@@ -1,15 +1,16 @@
 // Small C front end. Single return function, unsigned words, expressions
 // with grouped subexpressions, local variables a-z and out(expression).
 word ci, ce, cpref;
-void space(){while(ci<ce && raw[ci]<=32)ci++;}
+word csource[256];
+void space(){while(ci<ce && csource[ci]<=32)ci++;}
 word takechar(word ch){
-    space();if(ci==ce || raw[ci]!=ch)return 0;
+    space();if(ci==ce || csource[ci]!=ch)return 0;
     ci++;return 1;
 }
 word token(){
     word h=0;
     space();
-    while(ci<ce && raw[ci]>='a' && raw[ci]<='z')h=h*33+raw[ci++];
+    while(ci<ce && csource[ci]>='a' && csource[ci]<='z')h=h*33+csource[ci++];
     space();return h;
 }
 void expression(word prec,word depth){
@@ -19,18 +20,18 @@ void expression(word prec,word depth){
     if(takechar('(')){
         expression(0,depth+1);
         if(!takechar(')'))err=1;
-    }else if(ci<ce && raw[ci]>='0' && raw[ci]<='9'){
+    }else if(ci<ce && csource[ci]>='0' && csource[ci]<='9'){
         v=0;
-        while(ci<ce && raw[ci]>='0' && raw[ci]<='9')v=v*10+raw[ci++]-48;
+        while(ci<ce && csource[ci]>='0' && csource[ci]<='9')v=v*10+csource[ci++]-48;
         ins('I',v);ins('p',0);
-    }else if(ci<ce && raw[ci]>='a' && raw[ci]<='z'){
-        v=raw[ci++]-97;
+    }else if(ci<ce && csource[ci]>='a' && csource[ci]<='z'){
+        v=csource[ci++]-97;
         if(!labels[v]){err=1;return;}
         ins('V',v);ins('p',0);
     }else{err=1;return;}
     while(!err){
         space();if(ci==ce)return;
-        c=raw[ci];n=c=='*'?3:c=='+' || c=='-'?2:c=='&'?1:0;
+        c=csource[ci];n=c=='*'?3:c=='+' || c=='-'?2:c=='&'?1:0;
         if(n<=prec)return;
         ci++;expression(n,depth+1);
         ins('q',0);ins('U',0);ins('q',0);
@@ -40,7 +41,10 @@ void expression(word prec,word depth){
 }
 void tinycc(word id){
     word h,v,j;
-    ci=id*256;ce=ci+length[id];header();
+    // Read the file once, then parse close to our call frames.
+    ce=length[id];
+    for(j=0;j<ce;j++)csource[j]=raw[id*256+j];
+    ci=0;header();
     for(j=0;j<26;j++)labels[j]=0;
     h=token();
     if((h!=KEY("int") && h!=KEY("word")) || token()!=KEY("main") ||
