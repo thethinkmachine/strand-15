@@ -1,9 +1,12 @@
-// Drift Circuit. Every key advances time. A/D steer, W/S throttle, . coasts.
+// Drift Circuit. Left and right steer, up and down change the speed, and every turn is one step along the road.
+// It writes a page of text and reads the keyboard of docs/screen.md.
 #width 16
 word n, bush, middle, t, row, center, width, car, crash, x, right, key, speed, pos, fuel, lane, turns;
 word bend[]={0,1,2,3,4,4,4,3,2,1,0,-1,-2,-3,-4,-4,-4,-4,-3,-2,-1,0,1,2,2,2,1,0,0,0,0,0};
 void num(word n){if(n>=10)num(n/10);out('0'+n%10);}
 void draw(){
+    // The whole page is one piece. Its length, and any second digits
+    out(15);out(473+(turns>9)+(pos>9));out(12);
     say("   .-^^-.      .-^^-.    .-^^-.\n");
     for(row=0;row<12;row++){
         t=pos+10-row;center=16+bend[t&31];width=2+row/3;
@@ -34,16 +37,18 @@ void draw(){
         out(10);
     }
     say("Turn ");num(turns);say("  Dist ");num(pos);say("  Speed ");num(speed);say("  Hull ");num(fuel);out(10);
+    out(0);
 }
 void main(){
     car=16;fuel=4;speed=1;
+    out(16);out(1);out(420);
     draw();
     while(fuel && pos<96){
         key=in();if(key==EOF)return;
-        if(key=='a' && car>1)car--;
-        if(key=='d' && car<31)car++;
-        if(key=='w' && speed<4)speed++;
-        if(key=='s' && speed>1)speed--;
+        if(key&1 && car>1)car--;
+        if(key&2 && car<31)car++;
+        if(key&4 && speed<4)speed++;
+        if(key&8 && speed>1)speed--;
         turns++;crash=0;
         for(lane=0;lane<speed;lane++){
             pos++;center=16+bend[pos&31];
@@ -52,7 +57,9 @@ void main(){
             }
             if(pos==96)break;
         }
-        out(12);draw();
+        draw();
     }
+    out(15);out(8);
     if(fuel)say("Finish!\n");else say("Wrecked\n");
+    out(0);
 }

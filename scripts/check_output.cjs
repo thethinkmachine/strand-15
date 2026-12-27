@@ -41,9 +41,9 @@ function run(assembly, input, waits) {
   cpu.run(1e8);
   return written(cpu.output);
 }
-const maze = run(ARCADE["maze.c"].assembly, [0, 1, 1, 1], true), size = [40, 32, 6];
-assert.equal(maze.frames("picture", size), 4);
-assert.equal(maze.frame("picture", size, 3).length, 40 * 32 + 6);
+const life = run(LAB.life.assembly, [0, 3], true), size = [32, 24, 2];
+assert.equal(life.frames("picture", size), 3);
+assert.equal(life.frame("picture", size, 2).length, 32 * 24 + 2);
 // Commands for the screen of docs/screen.md
 const snake = run(ARCADE["snake.c"].assembly, [0, 0, 4], true);
 assert.equal(snake.guess(null), "screen");
@@ -52,6 +52,9 @@ assert.deepEqual([snake.frame("screen", null, 3).picture.w, snake.frame("screen"
 const cave = run(ARCADE["rogue.c"].assembly, [2, 2], true);
 assert.equal(cave.guess(null), "screen");
 assert.equal(cave.frame("screen", null, 2).text.split("\n")[1].indexOf("@"), 3);
+const maze = run(ARCADE["maze.c"].assembly, [2], true);
+assert.equal(maze.guess(null), "screen");
+assert.deepEqual([maze.frames("screen"), maze.frame("screen", null, 1).picture.w], [2, 40]);
 for (const [name, kind] of [["sand", "tiles"], ["mandel", "tiles"], ["ecosystem", "tiles"], ["eliza", "text"], ["sat", "text"], ["kernel", "text"],
   ["poly", "text"], ["markov", "text"]]) {
   const item = LAB[name], input = item.kind === "numbers" ? item.sample.trim().split(/\s+/).map(n => Number(n) & 65535) : item.sample + "\n";
