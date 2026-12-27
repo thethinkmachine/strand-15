@@ -47,6 +47,8 @@ Output is shown in the way that fits it: numbers, text, or a board of coloured t
 
 More than one picture makes an animation, with a slider to look through it. `// picture 16 x 12 + 7` means that seven more numbers follow each picture, such as a score; they are shown under it. If every number is below 16, they are colours from a palette of 16. If every number is below 256, they are shades of grey. Otherwise they are 16-bit colours, with 5 bits of red, 6 of green and 5 of blue.
 
+A program can also draw with boxes, shapes and text, and say how fast it goes: see [the screen and the keyboard](screen.md). Its output is recognised, and needs no comment.
+
 A program can also be played. Set **When input runs out** to **Wait for keys**, and the arrow keys and letters go to the program as it reads them.
 
 ## And back

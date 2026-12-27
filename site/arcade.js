@@ -73,11 +73,10 @@ const games = {
       .sort((a,b) => Number(a[1]<60)-Number(b[1]<60))
   },
   snake: {
-    title: "Snake", file: "snake.c", size: [16,12], bits: 16, words: 7, cells: true, play: true,
+    title: "Snake", file: "snake.c", size: [256,192], screen: true, play: true,
     about: "Eat, grow and mind the rocks",
-    guide: "Press Play and steer to the pink fruit. Every fifth one raises the pace, drops a rock and leaves a green bonus worth three. Without Play, each arrow takes one step.",
-    pad: [["ArrowLeft",4,"←","Left"],["ArrowUp",1,"↑","Up"],["ArrowRight",2,"→","Right"],["ArrowDown",3,"↓","Down"]],
-    keys: [["n",5,"New game"]]
+    guide: "Press Play and steer to the pink fruit. Every fifth one raises the pace, drops a rock and leaves a green bonus worth three. Without Play, each arrow takes one step. Enter starts a new game.",
+    pad: [LEFT,UP("Up"),RIGHT,DOWN("Down")], keys: [["Enter",32,"New game"]]
   },
   race: {
     title: "Drift Circuit", file: "race.c", size: [33,13], board: road, play: true, idle: 46, delay: 420,
@@ -118,9 +117,9 @@ function create(id, tm, scale, seed) {
   const [w,h] = id === "sunrift" ? sizes[scale] : game.size;
   const word = program.word(id === "sunrift" ? [36,seed,scale] : id === "maze" ? [seed] : []);
   const cpu = tm ? new Machine(word,true) : new FastCPU(word,true);
-  const expected = game.board||game.chip ? 0 : (w*h+game.words)*(game.bits+1);
+  const expected = game.board||game.chip||game.screen ? 0 : (w*h+game.words)*(game.bits+1);
   return {id,tm,game,program,scale,seed,cpu,w,h,expected,rows:0,
-    start:0,movesStart:0,offset:0,elapsed:0,paused:false,auto:false,queue:[],feed:[],frames:[],shown:0,log:"",error:""};
+    start:0,movesStart:0,offset:0,elapsed:0,paused:false,auto:false,queue:[],feed:[],screen:new Screen(),keys:new Screen.Keyboard(),frames:[],shown:0,log:"",error:""};
 }
 
 function cancel() {
@@ -137,6 +136,7 @@ function select(id, engine, reset=false, scale, seed) {
   if (!old || reset) sessions.set(key, create(id,engine==="tm",scale ?? old?.scale ?? (engine==="tm"?1:3),seed ?? old?.seed ?? 0));
   const s = current = sessions.get(key);
   s.queue.length = 0;
+  s.keys.clear();
   $("title").textContent = s.game.title;
   $("guide").textContent = s.game.guide;
   $("file").textContent = s.game.file;
@@ -162,7 +162,7 @@ function select(id, engine, reset=false, scale, seed) {
       button.onpointerdown = e => { button.setPointerCapture(e.pointerId); press(value); };
       button.onpointerup = button.onpointercancel = () => held.delete(value);
       button.onclick = e => { if (!e.detail) { press(value); held.delete(value); } };   // from the keyboard
-    } else button.onclick = () => command(value);
+    } else button.onclick = () => { command(value); current.keys.release(value); };
     return button;
   });
   $("pad").replaceChildren(...buttons(s.game.pad, true));
@@ -223,8 +223,7 @@ function rgb565(rgb) {
 }
 
 function shape(s, canvas) {
-  s.cell = s.game.cells ? 640/s.w : 1;    // boards have lines between their cells
-  [canvas.width,canvas.height] = s.game.board ? [s.w*UNIT[0],s.h*(s.id==="race"?UNIT[1]:UNIT[0])] : [s.w*s.cell,s.h*s.cell];
+  [canvas.width,canvas.height] = s.game.board ? [s.w*UNIT[0],s.h*(s.id==="race"?UNIT[1]:UNIT[0])] : [s.w,s.h];
   canvas.style.imageRendering = s.game.board ? "auto" : "";
 }
 
@@ -367,18 +366,21 @@ function picture(s, words, ctx) {
   const count=s.w*s.h, image=ctx.createImageData(s.w,s.h);
   for(let i=0;i<count;i++){
     const colour=rgb565(words[i]);
-    if(s.cell>1){
-      ctx.fillStyle="rgb("+colour.slice(0,3)+")";
-      ctx.fillRect(i%s.w*s.cell,Math.floor(i/s.w)*s.cell,s.cell-2,s.cell-2);
-    }
     // Some games send their pictures by column
-    else image.data.set(colour,4*(s.game.columns?Math.floor(i/s.h)+i%s.h*s.w:i));
+    image.data.set(colour,4*(s.game.columns?Math.floor(i/s.h)+i%s.h*s.w:i));
   }
-  if(s.cell===1)ctx.putImageData(image,0,0);
+  ctx.putImageData(image,0,0);
 }
 
 function paint(s, frame) {
   const {raw,cells}=frame;
+  if (s.game.screen) {
+    // docs/screen.md. A program that sets its pace to 0 is waiting for a key, and nothing goes on without one.
+    Screen.paint(view,frame.picture);
+    s.log=frame.text.trim().replace(/\n+| {2,}/g," · ");
+    if(s.shown===s.frames.length-1&&(s.over=!frame.pace))s.auto=false;
+    return;
+  }
   if (s.game.chip) { town(s,compose(s,frame,ctx)); return; }
   if (s.game.board) {
     s.log=s.game.board(ctx,raw.split("\n"),s.from).filter(Boolean).join(" · ").replaceAll("  "," · ")+
@@ -395,27 +397,18 @@ function paint(s, frame) {
     const notice=["Aim at "+names[target],"Mined","Placed "+names[held],"No space or target","Blocked"][action];
     s.log=(found===3?"All sunstones found!":found+"/3 sunstones")+" · "+notice+" · "+["N","NE","E","SE","S","SW","W","NW"][yaw]+" "+[x,y,z].join(",")+" · Island "+s.seed;
     for (const button of $("keys").children) if (+button.dataset.value<60) button.setAttribute("aria-pressed",+button.dataset.value===48+held);
-  }else if(s.game.hold){
+  }else{
     const [score,best,left,level,event,over,speed]=words.slice(count);
     if(s.shown===s.frames.length-1&&over&&!s.over){ s.over=true; s.ended=performance.now(); s.auto=false; }
     s.log="Score "+score+" · Best "+best+" · "+(s.id==="rally"?"Time "+left+" · "+4*speed+" km/h":(s.id==="marble"?"Marbles ":"Shield ")+left)+
       " · Level "+level+(over?" · Game over. Press N or Play":event?" · "+s.game.events[event]:"");
-  }else {
-    const [score,best,level,outcome,,time,pace]=words.slice(count);
-    if(s.shown===s.frames.length-1){
-      s.delay=pace;
-      s.over=outcome>0;
-      if(s.over)s.auto=false;
-    }
-    s.log="Score "+score+" · Best "+best+" · Level "+level+(["",
-      " · Game over. Press N or Play"," · Board full! You win"][outcome])+(time?" · Bonus "+time:"");
   }
 }
 
 // Every frame of a session is kept, up to a limit, to look back at. A new key goes on from the last one.
 function keep(s, frame) {
   s.frames.push(frame);
-  const most=Math.max(20,Math.min(400,Math.floor(3e7/frame.raw.length)));
+  const most=Math.max(20,Math.min(400,Math.floor(3e7/(frame.picture?.pixels??frame.raw).length)));
   if(s.frames.length>most)s.frames.shift();
   s.shown=s.frames.length-1;
   if(s===current){ timeline(s); show(s,s.shown); }
@@ -478,14 +471,16 @@ channel.port1.onmessage=event=>{
     const raw=s.tm?cpu.read(TAPE.OUTPUT,s.offset,outputEnd(s)):cpu.output.slice(s.offset);
     if(s.expected&&raw.length!==s.expected)throw Error("Unexpected frame length "+raw.length);
     // Walking into a wall of the cave prints nothing
-    if(raw)keep(s,s.game.board?{raw:page(s,raw)}:s.game.chip?upload(s,raw):{raw,cells:s.id==="maze"?walls(s):null});
+    if(s.game.screen){ s.screen.add(raw); keep(s,s.screen.shown); }
+    else if(raw)keep(s,s.game.board?{raw:page(s,raw)}:s.game.chip?upload(s,raw):{raw,cells:s.id==="maze"?walls(s):null});
     if(!waiting(s)){s.auto=false;s.queue.length=0;}
     refresh();
     if(s.auto&&s.game.hold){
       // 20 frames a second at most
       timer=setTimeout(()=>{ const keys=[...held].reduce((a,b)=>a|b,tapped); tapped=0; send(s.queue.shift()??keys); },Math.max(0,50-(performance.now()-s.sent)));
     }
-    else if(s.auto)timer=setTimeout(()=>send(s.queue.shift()??s.game.idle??0),s.delay??s.game.delay);
+    else if(s.auto&&s.game.screen)timer=setTimeout(()=>send(s.keys.next()),Math.max(0,s.screen.pace-(performance.now()-s.sent)));
+    else if(s.auto)timer=setTimeout(()=>send(s.queue.shift()??s.game.idle??0),s.game.delay);
     else if(s.queue.length)send(s.queue.shift());
   }catch(error){
     s.error=error.message;s.auto=false;refresh();console.error(error);
@@ -496,8 +491,10 @@ function command(value){
   if(value===AGAIN){select(s.id,engines[s.id],true);return;}
   if(s.error||s.paused||!active(s)&&!waiting(s))return;
   if(s.game.hold){ begin(true); return; }
-  // Keys pressed while a frame is drawn wait for it. So do turns while the snake moves by itself.
-  if(waiting(s)&&!(s.auto&&s.id==="snake"))send(value);
+  if(s.game.screen&&s.auto){ s.keys.press(value); return; }
+  if(s.game.screen&&s.over&&value===32)s.auto=true;
+  // Keys pressed while a frame is drawn wait for it
+  if(waiting(s))send(value);
   else if(s.queue.length<2)s.queue.push(value);
 }
 // The games that move by themselves start at the first key
@@ -554,6 +551,7 @@ for(const [id,game] of Object.entries(games)){
 function draw(s, canvas) {
   const to=canvas.getContext("2d");
   if(s.game.chip)compose(s,upload(s,s.cpu.output),to);
+  else if(s.game.screen)Screen.paint(canvas,new Screen().add(s.cpu.output).picture);
   else picture(s,s.cpu.output.split(";",s.w*s.h).map(v=>parseInt(v,2)),to);
 }
 const later=window.requestIdleCallback??(f=>setTimeout(f,200));
@@ -582,7 +580,7 @@ $("play").onclick=()=>{
   stopFilm();
   current.queue.length=0;
   if(current.auto&&current.cpu.status==="halted"){select(current.id,engines[current.id],true);current.auto=true;}
-  else if(current.auto&&waiting(current))send(current.over?5:current.game.idle??0);
+  else if(current.auto&&waiting(current))send(current.over?32:current.game.idle??0);
   refresh();
   if(current.auto)view.focus({preventScroll:true});
 };
@@ -623,20 +621,21 @@ view.oncontextmenu=e=>{if(current.id==="sunrift"){e.preventDefault();command(112
 // Keys only work inside the game, so that they still scroll the rest of the page.
 $("cabinet").addEventListener("keydown",e=>{
   if(e.ctrlKey||e.altKey||e.metaKey||["SELECT","INPUT"].includes(e.target.tagName))return;
-  if(e.key===" "&&e.target.tagName==="BUTTON")return;
+  if([" ","Enter"].includes(e.key)&&e.target.tagName==="BUTTON")return;
   const pressed=e.key.length===1?e.key.toLowerCase():e.key;
   const key=[...current.game.pad,...current.game.keys].find(([k])=>k===pressed);
   if(!key)return;
   e.preventDefault();
+  if(e.repeat&&current.game.screen&&current.auto)return;
   if(!current.game.hold||key[1]===32)command(key[1]);
   else if(!e.repeat)press(key[1]);
 });
 document.addEventListener("keyup",e=>{
   const pressed=e.key.length===1?e.key.toLowerCase():e.key;
   const key=[...current.game.pad,...current.game.keys].find(([k])=>k===pressed);
-  if(key)held.delete(key[1]);
+  if(key){ held.delete(key[1]); current.keys.release(key[1]); }
 });
-window.addEventListener("blur",()=>held.clear());
+window.addEventListener("blur",()=>{ held.clear(); current?.keys.clear(); });
 // #snake and the others open a game
 function route(){
   const id=location.hash.slice(1);
