@@ -215,7 +215,7 @@ summary { font-weight: 700; cursor: pointer; line-height: 44px }
 #os .ideas > * { display: flex; flex-direction: column; gap: 16px }
 #os .ideas h3, #os .ideas p { margin: 0 }
 #os .line input, #os textarea, #os .code pre, #os .copy, .firmware { background: var(--deep); color: #fff }
-#os-listing { min-height: 200px }
+#os-listing { height: 200px; margin: 0; background: var(--deep); color: #fff; resize: vertical }
 .firmware { margin-block: 20px; padding: 14px 16px; border-radius: 4px }
 #os details { margin-top: 20px }
 #os .ideas + details { margin-top: 0 }

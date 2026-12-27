@@ -1,0 +1,154 @@
+// An S3X or W3X process owns an immutable program and 64 data words.
+// Slot one sits nearest the call frames. The first 26 words hold variables.
+word arena[320];
+word overflowbank[4480];
+word residents;
+// The compiler maps both arrays into the same word-addressed RAM.
+// Give the first app a nearby slot without pushing other hot data away.
+word appbase(word p){return p==1?0:overflowbank-arena+(p-2)*320;}
+word kind[16];
+word extent[16];
+word pendingmail[16];
+word outcome[16];
+word winx,winy,vmtrace;
+word format3(word id){
+    word s=id*256,n=length[id];
+    if(tab[id]!=1 || !readable(id) || n<9 || raw[s+1]!='3' || raw[s+2]!='X' ||
+       (raw[s]!='S' && raw[s]!='W') || raw[s+n-3]!='R' || n%3)return 0;
+    return raw[s]=='W'?2:1;
+}
+word start3(word id,word mode){
+    word p=1,i,k,c,v,n=length[id];
+    if(!mode || !(flag[id]&1))return 0;
+    while(p<16 && task[p])p++;
+    if(p==16)return 0;
+    k=appbase(p);
+    for(i=3;i<n;i+=3){
+        c=raw[id*256+i];v=raw[id*256+i+1]+256*raw[id*256+i+2];
+        if((c=='J' || c=='Z') && (v<3 || v>=n || v%3))return 0;
+        if((c=='V' || c=='T') && v>=26)return 0;
+        arena[k+i]=c;arena[k+i+1]=v;
+    }
+    for(i=0;i<64;i++)arena[k+256+i]=0;
+    pc[p]=3;ptr[p]=26;used[p]=0;priority[p]=1;wake[p]=0;blocked[p]=mode==2?3:0;
+    user[p]=uid;task[p]=id;parent[p]=0;job[p]=stamp[id];kind[p]=mode;
+    extent[p]=n;pendingmail[p]=0;mail[p]=0;running++;if(mode==2)residents++;
+    return p;
+}
+void deliver(word p,word value){
+    mail[p]=value;pendingmail[p]=1;if(blocked[p]==2){blocked[p]=0;idlejobs=0;if(gui){tray=1;tempo();}}
+}
+// Stop at a wait, return, fault or instruction budget. Only kernel drawing
+// primitives are exposed. A process cannot emit raw Screen/device commands.
+void slice3(word p,word limit3,word key){
+    word charged=used[p],k=appbase(p),m=k+256,i=pc[p],d=ptr[p],c,v,x,y,w,h,t,bad=0,waiting=0,n=extent[p],graph=kind[p]==2;
+    if(graph){out(10);out(800+p);out(106);out(58);}
+    while(limit3 && !bad){
+        if(i>=n){bad=1;break;}
+        c=arena[k+i];v=arena[k+i+1];i+=3;charged++;limit3--;
+        if(vmtrace){decimal(i/3-1);text(32);text(c);text(32);decimal(d>26?arena[m+d-1]:0);text(10);}
+        if(c=='I' || c=='V' || c=='W' || c=='X' || c=='Y' || c=='M' || c=='K'){
+            if(d>=64){bad=1;break;}
+            if(c=='V')v=arena[m+v];
+            if(c=='K')v=charged;
+            if(c=='M'){
+                if(graph){bad=1;break;}
+                if(!pendingmail[p]){i-=3;blocked[p]=2;break;}
+                v=mail[p];pendingmail[p]=0;mail[p]=0;
+            }
+            if(c=='W' || c=='X' || c=='Y'){
+                if(!graph){bad=1;break;}
+                if(c=='W' && !key){waiting=1;i-=3;break;}
+                v=c=='X'?winx:c=='Y'?winy:key;
+                if(c=='W')key=0;
+            }
+            arena[m+d++]=v;continue;
+        }
+        if(c=='J'){i=v;continue;}
+        if(d<=26){bad=1;break;}
+        y=arena[m+--d];
+        if(c=='R'){
+            outcome[p]=y;
+            if(graph)blocked[p]=4;else finish(p);
+            break;
+        }
+        if(c=='T'){arena[m+v]=y;continue;}
+        if(c=='Z'){if(!y)i=v;continue;}
+        if(c=='.' || c=='P' || c=='D'){
+            if(graph){bad=1;break;}
+            if(c=='.')text(y&127);
+            if(c=='P'){decimal(y);text(10);}
+            if(c=='D'){wake[p]=y;break;}
+            continue;
+        }
+        if(c=='C' || c=='B' || c=='N'){
+            if(!graph){bad=1;break;}
+            t=y&15;
+            if(c=='C'){rect(0,0,106,58,t);continue;}
+            if(d<(c=='B'?30:29)){bad=1;break;}
+            if(c=='B')h=arena[m+--d];
+            w=arena[m+--d];y=arena[m+--d];x=arena[m+--d];
+            if(c=='B' && x<106 && y<58){
+                if(w>106-x)w=106-x;
+                if(h>58-y)h=58-y;
+                rect(x,y,w,h,t);
+            }
+            if(c=='N' && x<=81 && y<=52){at(x,y,t);digits(w);}
+            continue;
+        }
+        if(d<=26){bad=1;break;}
+        x=arena[m+d-1];
+        if(c=='S'){
+            if(!x || x>15 || !task[x] || (user[p] && user[x]!=user[p])){bad=1;break;}
+            deliver(x,y);d--;continue;
+        }
+        if(c=='+')x+=y;
+        else if(c=='-')x-=y;
+        else if(c=='*')x*=y;
+        else if(c=='/' && y)x/=y;
+        else if(c=='%' && y)x%=y;
+        else if(c=='&')x&=y;
+        else if(c=='|')x|=y;
+        else if(c=='^')x^=y;
+        else if(c=='=')x=x==y;
+        else if(c=='!')x=x!=y;
+        else if(c=='<')x=x<y;
+        else if(c=='>')x=x>y;
+        else if(c=='L')x=x<=y;
+        else if(c=='G')x=x>=y;
+        else bad=1;
+        arena[m+d-1]=x;
+    }
+    used[p]=charged;ptr[p]=d;pc[p]=i;
+    if(graph && !limit3 && blocked[p]==3 && !waiting)bad=1;
+    if(bad){
+        if(graph){rect(0,0,106,58,0);at(6,22,4);LABEL("APPLICATION FAULT");blocked[p]=4;}
+        else{finish(p);err=1;}
+    }
+    if(graph)out(11);
+}
+void run3(word id,word show){
+    word mode=format3(id),p,i,j;
+    if(!mode){fail();return;}
+    if(show){
+        for(i=3;i<length[id];i+=3){
+            j=id*256+i;decimal(i/3);text(32);text(raw[j]);text(32);decimal(raw[j+1]+256*raw[j+2]);text(10);
+        }
+        return;
+    }
+    p=start3(id,mode);
+    if(!p){fail();return;}
+    if(mode==2){
+        if(!gui)begin();
+        winx=0;winy=0;slice3(p,256,0);openapp(27+p);return;
+    }
+    slice3(p,512,0);
+    if(err){say("Application fault\n");return;}
+    if(task[p]){say("PID ");num(p);newline();return;}
+    accresult=outcome[p];if(!gui){say("ACC ");num(accresult);newline();}
+}
+void appinput(word key,word x,word y){
+    word p=focus-27;
+    if(blocked[p]!=3)return;
+    winx=x;winy=y;slice3(p,256,key);frame();
+}

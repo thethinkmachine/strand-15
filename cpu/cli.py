@@ -61,7 +61,7 @@ def command_back(args):
 
 
 def command_image(args):
-    Path(args.output).write_text(image.text())
+    Path(args.output).write_text(image.text(args.screen))
     states, rules = build().size()
     print(f"{args.output}: {states} states, {rules:,} transitions")
 
@@ -112,6 +112,7 @@ def main(argv=None):
     sub.set_defaults(back=decompile)
     sub = command("image", command_image, "write the machine as an .automasm file", program=False)
     sub.add_argument("-o", "--output", default="machine/strand15.automasm")
+    sub.add_argument("--screen", action="store_true", help="with the screen and the keys, for AutomataStudio 4.1")
     fuzz = command("fuzz", command_fuzz, "compare the machine with the emulator on random programs", program=False)
     fuzz.add_argument("--seconds", type=float, default=30)
     fuzz.add_argument("--seed", type=int, default=1)

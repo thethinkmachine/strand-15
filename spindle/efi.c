@@ -163,7 +163,7 @@ EFI_STATUS efi_main(EFI_HANDLE h,EFI_SYSTEM_TABLE *st){
         }
     }
     ST->ConOut->ClearScreen(ST->ConOut);
-    Print(L"\r\n  STRAND-15    /    SPINDLE 2     x86-64 UEFI\r\n\r\n");
+    Print(L"\r\n  STRAND-15    /    SPINDLE 3     x86-64 UEFI\r\n\r\n");
     Print(L"    1    UX    15-tape machine       2    Desktop   15-tape machine\r\n");
     Print(L"    3    UX    Fast CPU              4    Desktop   Fast CPU\r\n");
     Print(L"    5    UX    Native                6    Desktop   Native\r\n\r\n");

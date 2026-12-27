@@ -1,10 +1,10 @@
 // Shell. A pipeline stage has a bounded input and output stream.
 void usage(){
-    say("FILES   pwd cd ls ll tree mkdir touch write append cat cp mv rm ln\n");
+    say("FILES   pwd cd ls ll tree mkdir touch write append cat cp mv rm ln trash recover\n");
     say("        stat chmod chown df du fsck edit source history\n");
     say("TEXT    echo wc head tail upper lower rev grep sort uniq hex\n");
     say("JOBS    spawn run ps stop bg fg nice send kill free\n");
-    say("BUILD   cc as exec disasm calc primes factor\n");
+    say("BUILD   app cc as exec disasm calc primes factor\n");
     say("SYSTEM  whoami login logout uname uptime date clear startx\n");
     say("        chat inbox reboot shutdown help\n");
     say("DISK    find realpath file diff pack unpack compact tapes\n");
@@ -66,13 +66,12 @@ void fscmd(){
         if(!x || x==id || tab[id]!=1){if(x)tab[x]=0;fail();return;}
         link[x]=id;commit(x);return;
     }
-    if(cmd==KEY("cp") || cmd==KEY("mv")){
+    if(cmd==KEY("cp")){
         if(tab[id]!=1){fail();return;}
         x=path(b,1);
         if(!x || x==id){fail();return;}
         readfile(id);
         if(!store(x,0))fail();
-        else if(cmd==KEY("mv"))removefile(id);
         count=0;return;
     }
     readfile(id);
@@ -164,6 +163,9 @@ void mathcmd(){
 void dispatch(){
     word id,i,j;
     if(!line[scan])return;
+    if(cmd==KEY("app")){tool();return;}
+    if(cmd==KEY("trash") || cmd==KEY("recover")){recoverycmd();return;}
+    if(cmd==KEY("mv")){renamefile();return;}
     if(cmd==KEY("help") || cmd==KEY("man"))usage();
     else if(cmd==KEY("echo")){copyline(a);newline();}
     else if(cmd==KEY("startx")){gui=1;desktop();}
@@ -176,11 +178,15 @@ void dispatch(){
     else if(cmd==KEY("login") || cmd==KEY("su")){
         if(uid || !line[a])fail();
         else{
-            uid=number(a)&255;cwd=2;oldlen=0;hist[0]=0;file=0;editlen=0;notelen=0;srcfile=0;binfile=0;editorlen=0;clipboard[0]=0;
+            for(i=1;i<16;i++)if(kind[i]==2)finish(i);
+            layoutready=0;layoutstatus=0;
+            for(i=1;i<43;i++){px[i]=0;py[i]=0;}
+            focus=0;zcount=0;zmin=0;stale=0;
+            uid=number(a)&255;cwd=2;hpos=0;oldlen=0;hist[0]=0;file=0;editlen=0;notereset=1;notelen=0;srcfile=0;binfile=0;editorlen=0;clipboard[0]=0;
             for(i=1;i<16;i++)opened[i]=0;
         }
     }else if(cmd==KEY("logout")){session=0;say("Session closed.\n");}
-    else if(cmd==KEY("uname") || cmd==KEY("version"))say("STRAND/UX  Spindle 2  S15X  16 bit\n");
+    else if(cmd==KEY("uname") || cmd==KEY("version"))say("STRAND/UX  Spindle 3  S15X  16 bit\n");
     else if(cmd==KEY("uptime")){num(tick);newline();}
     else if(cmd==KEY("free")){num(64*(15-running));say("Free process words\n");newline();}
     else if(cmd==KEY("chat")){
@@ -189,7 +195,7 @@ void dispatch(){
     }else if(cmd==KEY("inbox")){for(i=0;i<news;i++)put(inbox[i]);newline();}
     else if(cmd==KEY("rebuild") || cmd==KEY("make"))rebuild();
     else if(cmd==KEY("edit"))editor();
-    else if(cmd==KEY("history")){out(15);out(oldlen);for(i=0;i<oldlen;i++)out(history[i]);}
+    else if(cmd==KEY("history")){out(15);out(oldlen);for(i=0;i<oldlen;i++)out(history[(hpos+i)&1023]);}
     else if(cmd==KEY("source")){script(path(a,0));}
     else if(cmd==KEY("calc") || cmd==KEY("factor") || cmd==KEY("primes"))mathcmd();
     else if(cmd==KEY("cc") || cmd==KEY("as") || cmd==KEY("exec") || cmd==KEY("disasm"))tool();
@@ -207,16 +213,52 @@ void dispatch(){
     else if(line[scan]=='.' && line[scan+1]=='/')loadapp(path(scan,0),0);
     else extended();
 }
+// A ring of complete commands. hpos is the oldest character, hsel the
+// offset of the recalled command. Keep the draft while browsing history.
+void recall(word key){
+    word i;
+    if(key==4){
+        if(!hsel)return;
+        if(hsel==oldlen){
+            for(i=0;i<cur;i++)hist[i]=line[i];
+            hist[cur]=0;
+        }
+        hsel--;
+        while(hsel && history[(hpos+hsel-1)&1023]!=10)hsel--;
+    }else{
+        if(hsel==oldlen)return;
+        while(hsel<oldlen && history[(hpos+hsel)&1023]!=10)hsel++;
+        if(hsel<oldlen)hsel++;
+    }
+    while(cur){text(8);cur--;}
+    if(hsel==oldlen){
+        while(cur<255 && hist[cur]){line[cur]=hist[cur];text(line[cur]);cur++;}
+    }else{
+        i=hsel;
+        while(i<oldlen && cur<255 && history[(hpos+i)&1023]!=10){
+            line[cur]=history[(hpos+i)&1023];text(line[cur]);cur++;i++;
+        }
+    }
+}
 void execute(){
     word i,j=0,k=0,c,target=0,append=0,r;
-    for(i=0;i<cur;i++){
-        arg[i]=line[i];
-        if(!nest && oldlen<1023)history[oldlen++]=line[i];
+    word plain=1;
+    if(!nest)while(oldlen+cur>=1024){
+        c=history[hpos];hpos=(hpos+1)&1023;oldlen--;
+        while(c!=10 && oldlen){c=history[hpos];hpos=(hpos+1)&1023;oldlen--;}
     }
-    if(!nest && oldlen<1024)history[oldlen++]=10;
-    arg[i]=0;err=0;stage=0;limit=0;
+    // Common commands can be dispatched straight from the input line.
+    for(i=0;i<cur;i++){
+        c=line[i];
+        if(c=='|' || c=='>' || c==';' || c=='$' || c==39)plain=0;
+        if(!nest)history[(hpos+oldlen++)&1023]=c;
+    }
+    if(!nest)history[(hpos+oldlen++)&1023]=10;
+    if(plain)arg[0]=0;
+    else for(i=0;i<=cur;i++)arg[i]=line[i];
+    err=0;stage=0;limit=0;
     while(1){
-        k=0;target=0;append=0;count=0;
+        k=plain?cur:0;target=0;append=0;count=0;
         while(arg[j] && arg[j]!='|' && arg[j]!='>' && arg[j]!=';'){
             if(arg[j]=='$' && arg[j+1]>='a' && arg[j+1]<='z'){
                 r=envvars[arg[j+1]-97];i=0;

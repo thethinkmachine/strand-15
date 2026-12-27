@@ -2,6 +2,7 @@
 // Each process has a private copy of the code and 64 private words.
 word launch(word id){
     word i,p=1,v,n=0,j,br=0;
+    v=format3(id);if(v)return v==1?start3(id,v):0;
     if(tab[id]!=1 || !readable(id) || !(flag[id]&1))return 0;
     while(p<=15 && task[p])p++;
     if(p>15)return 0;
@@ -15,16 +16,19 @@ word launch(word id){
     if(br)return 0;
     image[p*256+n]=0;
     for(j=0;j<64;j++)page[p*64+j]=0;
-    task[p]=id;parent[p]=0;job[p]=stamp[id];user[p]=uid;priority[p]=1;mail[p]=0;blocked[p]=0;
+    kind[p]=0;pendingmail[p]=0;task[p]=id;parent[p]=0;job[p]=stamp[id];user[p]=uid;priority[p]=1;mail[p]=0;blocked[p]=0;
     pc[p]=0;ptr[p]=0;used[p]=0;wake[p]=0;running++;return p;
 }
 void finish(word p){
     if(p && p<16 && task[p]){
+        if(kind[p]==2)residents--;
+        if(chosen==p){chosen=0;killing=0;}
         task[p]=0;blocked[p]=0;running--;
     }
 }
 void quantum(word p){
     word j=p*64+ptr[p],i=p*256+pc[p],c=image[i],br,d,x;
+    if(kind[p]){slice3(p,1,0);return;}
     if(!c || pc[p]>=255){finish(p);return;}
     used[p]++;pc[p]++;
     if(c>='0' && c<='9')page[j]=c-48;
@@ -36,11 +40,11 @@ void quantum(word p){
     else if(c=='!')text(page[j]&127);
     else if(c=='~')wake[p]=page[j];
     else if(c=='?'){
-        if(!mail[p]){pc[p]--;blocked[p]=2;}
-        else{page[j]=mail[p];mail[p]=0;}
+        if(!pendingmail[p]){pc[p]--;blocked[p]=2;}
+        else{page[j]=mail[p];mail[p]=0;pendingmail[p]=0;}
     }else if(c==':' && pc[p]<255 && image[i+1]){
         x=image[i+1]-48;pc[p]++;
-        if(x>0 && x<16 && task[x]){mail[x]=page[j];if(blocked[x]==2)blocked[x]=0;}
+        if(x>0 && x<16 && task[x] && (!user[p] || user[x]==user[p]))deliver(x,page[j]);
     }else if((c=='[' && !page[j]) || (c==']' && page[j])){
         d=c=='['?1:65535;br=1;
         while(br){
@@ -54,14 +58,15 @@ void quantum(word p){
 }
 void schedule(word budget){
     word i,p,j;
-    while(budget && running){
+    idlejobs=0;
+    while(budget && running>residents){
         for(i=0;i<15;i++){
             p=nextpid++;if(nextpid==16)nextpid=1;
             if(task[p] && !blocked[p])break;
         }
-        if(i==15)break;
+        if(i==15){idlejobs=1;break;}
         if(wake[p]){wake[p]--;budget--;tick++;continue;}
-        for(j=0;j<priority[p] && budget && task[p] && !blocked[p];j++){
+        for(j=0;j<priority[p] && budget && task[p] && !blocked[p] && !wake[p];j++){
             quantum(p);tick++;budget--;
         }
     }
@@ -77,12 +82,13 @@ void ps(){
 void control(){
     word p=number(a),value=number(b);
     if(!p || p>15 || !task[p] || (uid && uid!=user[p])){fail();return;}
+    if(kind[p]==2){fail();return;}
     if(cmd==KEY("kill"))finish(p);
     if(cmd==KEY("stop"))blocked[p]=1;
     if(cmd==KEY("bg") || cmd==KEY("cont"))blocked[p]=0;
     if(cmd==KEY("fg")){blocked[p]=0;schedule(256);}
     if(cmd==KEY("nice"))priority[p]=1+(value&7);
-    if(cmd==KEY("send")){mail[p]=value;if(blocked[p]==2)blocked[p]=0;}
+    if(cmd==KEY("send"))deliver(p,value);
 }
 void jobs(){
     word id,p;
