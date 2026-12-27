@@ -32,8 +32,8 @@ void quantum(word p){
     else if(c=='-')page[j]--;
     else if(c=='>')ptr[p]=(ptr[p]+1)&63;
     else if(c=='<')ptr[p]=(ptr[p]-1)&63;
-    else if(c=='.'){decimal(page[j]);out(10);}
-    else if(c=='!')out(page[j]&127);
+    else if(c=='.'){decimal(page[j]);text(10);}
+    else if(c=='!')text(page[j]&127);
     else if(c=='~')wake[p]=page[j];
     else if(c=='?'){
         if(!mail[p]){pc[p]--;blocked[p]=2;}

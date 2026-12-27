@@ -33,15 +33,18 @@ void echo(){
 void main(){
     say("ELIZA> What is on your mind?\n");
     while(1){
-        n=0;
+        n=0;say("> ");
         while(1){
-            c=in();if(c==EOF || c==10)break;
+            c=in();if(c==EOF || c==32)break;              // Enter, and Space is 16: docs/screen.md
+            if(c==16)c=' ';
+            if(c==127 && n){n--;out(8);continue;}
             if(c>='A' && c<='Z')c+=32;
-            if(n<255 && c>=32 && c!='.' && c!='?' && c!='!')line[n++]=c;
+            if(n<255 && c>=32 && c<127){out(c);if(c!='.' && c!='?' && c!='!')line[n++]=c;}
         }
         if(!n && c==EOF)return;
+        out(10);
         if(!n)continue;
-        say("> ");for(i=0;i<n;i++)out(line[i]);say("\nELIZA> ");
+        say("ELIZA> ");
         if(find(bye)){say("Goodbye.\n");return;}
         if(find(feel)){say("When do you feel ");echo();}
         else if(find(want)){say("What would change if you had ");echo();}

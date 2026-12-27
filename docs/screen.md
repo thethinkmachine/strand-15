@@ -64,6 +64,7 @@ All the games in `programs` are made this way. `snake.c` draws only what has cha
 | 14 | **Pixels** | *count*, x, y, width, height, order, colours | A block of colours |
 | 15 | **Text** | *count*, letter codes | Adds letters to the page of text |
 | 16 | **Pace** | *count*, milliseconds | The least time from one show to the next |
+| 17 | **Pointer** | *count*, 1 or 0 | Whether the program wants to hear of [a mouse](#a-mouse) |
 
 ### Show
 
@@ -117,7 +118,7 @@ Small letters, 97 to 122, are drawn as capitals. Any other code draws nothing.
 
 A shape is drawn once and placed often: a tree, a car, a letter of your own.
 
-- Between `shape` and `end`, everything that draws goes into the shape. `size`, `mix`, `clear`, `show`, `view`, `text` and `pace` do what they always do, at once.
+- Between `shape` and `end`, everything that draws goes into the shape. `size`, `mix`, `clear`, `show`, `view`, `text`, `pace` and `pointer` do what they always do, at once.
 - In a shape, `colour` is the shape's own. A shape starts with no colour, and what has none is drawn in the colour the shape is placed in. `colour` 0 goes back to that.
 - The width and height say where a mirrored shape lands. They do not cut anything off.
 - A shape can place other shapes, up to six deep, counting the one that is placed on the picture as the first. One deeper than that is not drawn. A shape is looked up when it is placed, so changing one changes what is placed after that.
@@ -142,7 +143,7 @@ Every square costs the machine hundreds of moves. A box costs about as much as o
 
 ### Text
 
-`15, count,` and then the letters, by their Unicode numbers. They have no x and y: **text is a page of its own, under the picture**, or alone when there is no picture. Each command goes on where the last one stopped. 10 is a new line and 12 starts an empty page. Other codes under 32 are passed over, and so are 55296 to 57343, which are only halves of letters, and everything over 1,114,111. A page is shown with letters of one width, at any size the reader likes, and `clear` and `size` do not empty it. For letters in the picture, use `letter`.
+`15, count,` and then the letters, by their Unicode numbers. They have no x and y: **text is a page of its own, under the picture**, or alone when there is no picture. Each command goes on where the last one stopped. 10 is a new line, 12 starts an empty page, and 8 rubs out the last letter. It does nothing on an empty page or after a new line. Other codes under 32 are passed over, and so are 55296 to 57343, which are only halves of letters, and everything over 1,114,111. A page is shown with letters of one width, at any size the reader likes, and `clear` and `size` do not empty it. For letters in the picture, use `letter`.
 
 A page has no greatest length, but a reader may show only the last 20,000 letters of it.
 
@@ -186,16 +187,41 @@ A program asks for a key by reading its input, and waits until there is one. Eac
 | Down | 8 |
 | Space | 16 |
 | Enter | 32 |
+| Backspace | 127 |
+| Escape | 128 |
+| Tab | 129 |
+| a mouse, only if [the program asked](#a-mouse) | 130, and then x, y and 1 or 0 |
 | a digit | 48 to 57 |
 | a letter | 97 to 122, always as a small letter |
-| any other character | its Unicode number, if it is over 32 |
+| any other character | its Unicode number, if it is over 32 and not in this table |
 
+- **In a program with a pace, only the arrows and Space can be held.** One that is down is given each time the program asks. **Every other key is given once for each press**, however long it stays down, or Enter would start something and stop it again.
+- A program with no pace is given a key once for each press as well. A reader may repeat a key that stays down, as keyboards do.
 - A reader may add up the arrows and Space that are held down together. That is 31 at most, so it is never another key. Test for one with `key & 1`.
-- **A program that has set a `pace` goes on by itself**: when it asks for a key and none is down, it is given 0. A program with no pace, or a pace of 0, waits until a key is pressed. So a game that moves sets a pace, and chess does not.
+- **A program that has set a `pace` goes on by itself**: when it asks for a key and there is none to give, it is given 0. A program with no pace, or a pace of 0, waits until a key is pressed. So a game that moves sets a pace, and chess does not.
 - When there will be no more keys the input ends, and `in()` is `EOF`.
 - A run is the one it would have been with all its keys typed before it started.
 
-Because Space is 16 and Enter is 32, a program that takes typed text turns them into a space and a new line itself.
+### Typing
+
+Because Space is 16 and Enter is 32, a program that takes typed text turns them into a space and a new line itself. It also writes each letter it is given, or nobody sees what they type, and `15, 1, 8` or a plain 8 takes one back.
+
+A text that is pasted, or comes from a file, is typed key by key: a space is 16, a new line 32, and a capital keeps its own number. A program should not need capitals, because a key is always a small letter.
+
+Not every reader has every key. A reader may keep Escape and Tab for itself, because Escape is often the way out of a program and Tab the way to the next button. So **no program may need Escape or Tab**: whatever they do, another key must do as well.
+
+### A mouse
+
+A reader need not have a mouse. One without it passes the command over, so a program can always be used with the keys as well.
+
+`17, 1, 1` says that the program wants to hear of a mouse, and `17, 1, 0` that it no longer does. A program that did not ask is sent nothing about one.
+
+The mouse is the key 130 and three more numbers: `x`, `y`, and 1 while the button is down or 0 when it is let go. A finger is the same.
+
+- **The four numbers belong together.** Nothing comes between them, neither another key nor the 0 for nothing pressed.
+- `x` and `y` are a square of the picture, counted from its top left corner. The view does not change them. A mouse outside the picture is on the nearest square of it. On a picture with no size there is no mouse.
+- One is sent when the button goes down on the picture, one when the mouse has moved to another square with the button down, and one when the button is let go, wherever that is.
+- A reader may leave out moves that the program has no time for. **It never leaves out the end of a press it has sent**, also when the window loses the mouse.
 
 ## Limits
 
@@ -220,17 +246,24 @@ These two lines give a machine this screen and this keyboard in AutomataStudio 4
 
 ```
 show tape 10 as "Screen", a drawing
-keys to tape 9 at "Input and Output/read", up as "100;", down as "1000;", left as "1;", right as "10;", space as "10000;", enter as "100000;", nothing as "0;", 0 as "110000;", 1 as "110001;", 2 as "110010;", 3 as "110011;", 4 as "110100;", 5 as "110101;", 6 as "110110;", 7 as "110111;", 8 as "111000;", 9 as "111001;", a as "1100001;", b as "1100010;", c as "1100011;", d as "1100100;", e as "1100101;", f as "1100110;", g as "1100111;", h as "1101000;", i as "1101001;", j as "1101010;", k as "1101011;", l as "1101100;", m as "1101101;", n as "1101110;", o as "1101111;", p as "1110000;", q as "1110001;", r as "1110010;", s as "1110011;", t as "1110100;", u as "1110101;", v as "1110110;", w as "1110111;", x as "1111000;", y as "1111001;", z as "1111010;"
+keys to tape 9 at "Input and Output/read", up as "100;", down as "1000;", left as "1;", right as "10;", space as "10000;", enter as "100000;", nothing as "0;", 0 as "110000;", 1 as "110001;", 2 as "110010;", 3 as "110011;", 4 as "110100;", 5 as "110101;", 6 as "110110;", 7 as "110111;", 8 as "111000;", 9 as "111001;", a as "1100001;", b as "1100010;", c as "1100011;", d as "1100100;", e as "1100101;", f as "1100110;", g as "1100111;", h as "1101000;", i as "1101001;", j as "1101010;", k as "1101011;", l as "1101100;", m as "1101101;", n as "1101110;", o as "1101111;", p as "1110000;", q as "1110001;", r as "1110010;", s as "1110011;", t as "1110100;", u as "1110101;", v as "1110110;", w as "1110111;", x as "1111000;", y as "1111001;", z as "1111010;", "!" as "100001;", "\"" as "100010;", "#" as "100011;", "$" as "100100;", "%" as "100101;", "&" as "100110;", "'" as "100111;", "(" as "101000;", ")" as "101001;", "*" as "101010;", "+" as "101011;", "," as "101100;", "-" as "101101;", "." as "101110;", "/" as "101111;", ":" as "111010;", ";" as "111011;", "<" as "111100;", "=" as "111101;", ">" as "111110;", "?" as "111111;", "@" as "1000000;", "[" as "1011011;", "\\" as "1011100;", "]" as "1011101;", "^" as "1011110;", "_" as "1011111;", "`" as "1100000;", "{" as "1111011;", "|" as "1111100;", "}" as "1111101;", "~" as "1111110;"
 ```
 
 They are the same for every program.
 
 ## A tape that is not for a screen
 
-Many programs print letters and nothing else, `72;73;` for HI. They stay as they are. No command has a number from 32 to 126, so **a tape whose first number is one of those is not for a screen, but plain text**, and a reader shows all of it as letters: 10 is a new line, and 12 starts an empty page. The lab programs and the small operating system `os.c` are like that.
+Many programs print letters and nothing else, `72;73;` for HI. They stay as they are. No command has a number from 32 to 126, so **a tape whose first number is one of those is not for a screen, but plain text**.
+
+- All of its numbers are letters of the page of text, as after a [`text`](#text) command: 10 is a new line, 12 starts an empty page and 8 rubs out.
+- Nothing in it is a command, whatever comes later, and the pen does not draw.
+- The first number decides, once and for all. The one exception is a tape on which the pen has moved or drawn before that number: it is a drawing.
+- **The text cannot begin with a new line.** 10 is the command `shape`, and 12 is `place`. Begin with a letter or a space.
+
+Most of the lab programs and the small operating system `os.c` are like that.
 
 A program that prints bare numbers, such as a list of primes, cannot be told from a drawing. It runs, and its output is on the tape, but it makes no sense as a picture.
 
 ## Left for later
 
-A mouse, sound, letters larger than these, machines without a tape, and numbers written in another way, such as the lowest bit first. Each can be added without changing anything above.
+Sound, a mouse that moves with no button down, letters larger than these, machines without a tape, and numbers written in another way, such as the lowest bit first. Each can be added without changing anything above.

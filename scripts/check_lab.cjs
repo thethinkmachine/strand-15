@@ -4,9 +4,9 @@
 const fs = require("node:fs");
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
-const files = ["data","engine","cpu","lab-data"];
+const files = ["data","engine","cpu","lab-data","screen"];
 const src = files.map(f => fs.readFileSync("site/" + f + ".js", "utf8")).join("\n");
-const {LAB, Machine, FastCPU, TAPE, assemble} = vm.runInNewContext(src + "\n({LAB, Machine, FastCPU, TAPE, assemble})");
+const {LAB, Machine, FastCPU, TAPE, assemble, Screen} = vm.runInNewContext(src + "\n({LAB, Machine, FastCPU, TAPE, assemble, Screen})");
 const args = process.argv.slice(2);
 const names = args.filter(arg => !arg.startsWith("--"));
 const tapes = args.includes("--tapes");
@@ -15,7 +15,7 @@ for (const name of names.length ? names : Object.keys(LAB)) {
   const item = LAB[name], program = assemble(item.assembly);
   for (const text of [item.sample,item.alt]) {
     const inputs = item.kind === "numbers" ? text.trim().split(/\s+/).map(n=>Number(n)&65535) :
-      [...text+(item.live && !item.keys && !text.endsWith("\n")?"\n":"")].map(c=>c.codePointAt(0));
+      [...text+(item.live && !item.keys && !text.endsWith("\n")?"\n":"")].map(item.live ? Screen.typed : c=>c.codePointAt(0));
     const word = program.word(inputs);
     const fast = new FastCPU(word,item.live);
     fast.run(30000000);

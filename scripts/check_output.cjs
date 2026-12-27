@@ -2,8 +2,8 @@
 // How the page reads what a program wrote: numbers, text, boards and pictures.
 const fs = require("node:fs"), vm = require("node:vm"), assert = require("node:assert/strict");
 const files = ["data", "engine", "cpu", "arcade-data", "lab-data", "screen", "output"];
-const { Output, ARCADE, LAB, FastCPU, assemble } = vm.runInNewContext(
-  files.map(f => fs.readFileSync(`site/${f}.js`, "utf8")).join("\n") + "\n({ Output, ARCADE, LAB, FastCPU, assemble })");
+const { Output, ARCADE, LAB, FastCPU, assemble, Screen } = vm.runInNewContext(
+  files.map(f => fs.readFileSync(`site/${f}.js`, "utf8")).join("\n") + "\n({ Output, ARCADE, LAB, FastCPU, assemble, Screen })");
 
 const word = n => n.toString(2).padStart(16, "0") + ";";
 const written = raw => { const output = new Output(); output.add(raw, true); return output; };
@@ -41,9 +41,14 @@ function run(assembly, input, waits) {
   cpu.run(1e8);
   return written(cpu.output);
 }
-const life = run(LAB.life.assembly, [0, 3], true), size = [32, 24, 2];
-assert.equal(life.frames("picture", size), 3);
-assert.equal(life.frame("picture", size, 2).length, 32 * 24 + 2);
+const pair = written([2, 1, 7, 7, 7, 7, 9, 8, 8, 8, 8, 9].map(word).join("")), size = [2, 2, 2];
+assert.equal(pair.frames("picture", size), 2);
+assert.equal(pair.frame("picture", size, 1).length, 2 * 2 + 2);
+const life = run(LAB.life.assembly, "03", true);
+assert.equal(life.guess(null), "screen");
+assert.deepEqual([life.frames("screen"), life.frame("screen", null, 1).picture.w, life.frame("screen", null, 1).text.split("\n")[0]], [3, 32, "Generation 1"]);
+// 8 rubs out a letter, but not a line
+assert.equal(letters("one\ntwx\bo\n\b.\n").text, "one\ntwo\n.\n");
 // Commands for the screen of docs/screen.md
 const snake = run(ARCADE["snake.c"].assembly, [0, 0, 4], true);
 assert.equal(snake.guess(null), "screen");
@@ -55,9 +60,9 @@ assert.equal(cave.frame("screen", null, 2).text.split("\n")[1].indexOf("@"), 3);
 const maze = run(ARCADE["maze.c"].assembly, [2], true);
 assert.equal(maze.guess(null), "screen");
 assert.deepEqual([maze.frames("screen"), maze.frame("screen", null, 1).picture.w], [2, 40]);
-for (const [name, kind] of [["sand", "tiles"], ["mandel", "tiles"], ["ecosystem", "tiles"], ["eliza", "text"], ["sat", "text"], ["kernel", "text"],
+for (const [name, kind] of [["sand", "screen"], ["mandel", "screen"], ["ecosystem", "screen"], ["rlmaze", "screen"], ["eliza", "text"], ["sat", "text"], ["kernel", "text"],
   ["poly", "text"], ["markov", "text"]]) {
-  const item = LAB[name], input = item.kind === "numbers" ? item.sample.trim().split(/\s+/).map(n => Number(n) & 65535) : item.sample + "\n";
+  const item = LAB[name], input = item.kind === "numbers" ? item.sample.trim().split(/\s+/).map(n => Number(n) & 65535) : item.live ? [...item.sample + "\n"].map(Screen.typed) : item.sample + "\n";
   assert.equal(run(item.assembly, input, item.live).guess(null), kind, name);
 }
 console.log("output ok");

@@ -154,7 +154,7 @@
       <article>
         <h3>Spindle 2, the kernel under both</h3>
         <p>It holds its own assembler, so it can rebuild itself, symbol for symbol. It also boots inside a STRAND-15 that runs on STRAND-15. Both use Fast CPU.</p>
-        <div class="actions"><button class="button plain" id="os-make">Rebuild itself</button><button class="button plain" id="os-guest">Boot inside itself</button></div>
+        <div class="actions"><button class="button plain" id="os-make">Rebuild itself</button><button class="button plain" id="os-guest">Boot inside itself</button><button class="button plain" id="os-word">Download .word</button></div>
         <p id="os-result" role="status"></p>
         <div class="actions"><button class="button plain" id="os-install" hidden>Boot the rebuilt kernel</button><button class="button plain" id="os-leave" hidden>Leave the inner machine</button></div>
       </article>
@@ -170,7 +170,7 @@
 1  UX  15-tape machine    2  Desktop  15-tape machine
 3  UX  Fast CPU           4  Desktop  Fast CPU
 5  UX  Native             6  Desktop  Native</pre>
-          <p>Native is the kernel compiled for the PC’s own processor, with no STRAND-15 in between. On the desktop, the arrow keys and F1 point and click if the firmware has no mouse. It was tested in QEMU, not on a physical PC.</p>
+          <p>Native is the kernel compiled for the PC’s own processor, with no STRAND-15 in between. On the desktop, the arrow keys and Space point and click if the firmware has no mouse. It was tested in QEMU, not on a physical PC.</p>
         </div>
         <div>
           <h3>On Debian or Ubuntu</h3>
@@ -256,6 +256,7 @@ qemu-system-x86_64 -machine q35 -m 256M -net none \
         <button class="button plain" id="pause">Pause</button>
         <button class="button plain" id="again">Restart</button>
         <button class="button plain" id="full">Full screen</button>
+        <button class="button plain" id="word">Download .word</button>
       </div>
       <div class="fields">
         <label for="engine">Run on <select id="engine"><option value="tm">15-tape machine</option><option value="fast">Fast CPU, no tapes</option></select></label>
@@ -398,6 +399,7 @@ qemu-system-x86_64 -machine q35 -m 256M -net none \
       <p id="own-note"></p>
       <div class="actions">
         <button class="button plain" id="own-copy" disabled>Copy</button>
+        <button class="button plain" id="own-word" disabled>Download .word</button>
         <button class="button plain" id="own-edit" hidden>Edit this version</button>
       </div>
     </div>
@@ -484,6 +486,7 @@ qemu-system-x86_64 -machine q35 -m 256M -net none \
         <button class="button" id="lab-run">Run</button>
         <button class="button plain" id="lab-example">Other example</button>
         <button class="button plain" id="lab-pause">Pause</button>
+        <button class="button plain" id="lab-word">Download .word</button>
       </div>
       <div class="actions" id="lab-compiler" hidden>
         <button class="button" id="lab-execute">Run the assembly</button>
@@ -622,6 +625,7 @@ void main() { out(factorial(in())); }</pre></div>
 <script src="engine.js"></script>
 <script src="studio.js"></script>
 <script src="app.js"></script>
+<script src="download.js"></script>
 <script src="cpu.js"></script>
 <script src="screen.js"></script>
 <script src="output.js"></script>

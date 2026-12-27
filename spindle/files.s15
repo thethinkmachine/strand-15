@@ -97,7 +97,7 @@ void commit(word id){
     // WRITEBYTE
     tape_put(1);tape_right();tape_put(0);
     quota+=n+2;jlen++;stamp[id]=jlen;
-    if(!compacting)out(65520);
+    if(!compacting)DEVICE(1000);
 }
 void mount(){
     word i,id=0,n,v,s,j;
@@ -187,7 +187,7 @@ void complete(){
         p=i*16;
         for(j=n;j<cur && j-n<15 && names[p+j-n]==line[j];j++){}
         if(j==cur && j-n<16){
-            while(cur<255 && names[p+cur-n]){out(names[p+cur-n]);line[cur]=names[p+cur-n];cur++;}
+            while(cur<255 && names[p+cur-n]){text(names[p+cur-n]);line[cur]=names[p+cur-n];cur++;}
             return;
         }
     }
@@ -204,7 +204,7 @@ void compact(){
     for(i=11;i<64;i++)stamp[i]=0;
     compactdir(1);
     for(i=11;i<64;i++)if(tab[i] && !stamp[i]){fault=1;compacting=0;return;}
-    compacting=0;out(65520);say("Tape compacted\n");
+    compacting=0;DEVICE(1000);say("Tape compacted\n");
 }
 
 void compactdir(word parentid){

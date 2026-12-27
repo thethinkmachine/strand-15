@@ -3,6 +3,13 @@
 // No file size, offset or directory index is held in a machine word.
 #width 16
 word cmd,name,ch,found;
+// A key of docs/screen.md as a letter, which is shown
+word key(){
+    word c=in();
+    if(c==16)c=' ';else if(c==32)c=10;
+    if(c!=EOF)out(c);
+    return c;
+}
 void bit(word b){tape_put(b);tape_right();}
 word readbit(){word b=tape_get();tape_right();return b;}
 void put(word v){word i;for(i=0;i<8;i++){bit(v);v>>=1;}}
@@ -29,27 +36,30 @@ void scan(){
     }
     tape_left();
 }
-// Explain, then drop the rest of the line. The files stay on the tape.
-void usage(){
-    say("Use W R D L\n");
-    while(ch!=10 && ch!=EOF)ch=in();
-}
+// The rest of the line, up to Enter. Nothing is done before that.
+void rest(){while(ch!=10 && ch!=EOF)ch=key();}
 void main(){
+    say("Use W R D L\n");
     while(1){
-        cmd=in();if(cmd==EOF)return;
+        cmd=key();if(cmd==EOF)return;
         if(cmd<=32)continue;
-        if(cmd=='L'){say("Files  ");scan();out(10);continue;}
-        if(cmd!='W' && cmd!='D' && cmd!='R'){ch=cmd;usage();continue;}
-        name=in();if(name==EOF)return;
-        if(name<=32){ch=name;usage();continue;}
-        scan();
-        if(cmd=='W'){
+        if(cmd>='a' && cmd<='z')cmd-=32;                 // some keyboards have no capitals
+        ch=cmd;name=0;
+        if(cmd!='L')name=ch=key();
+        if(name==EOF)return;
+        if(cmd=='L'){rest();say("Files  ");scan();out(10);}
+        else if(name<=32 || (cmd!='W' && cmd!='D' && cmd!='R')){rest();say("Use W R D L\n");}
+        else if(cmd=='W'){
+            scan();
             bit(1);bit(1);put(name);
-            ch=in();if(ch==' ')ch=in();
-            while(ch!=EOF && ch!=10){bit(1);put(ch);ch=in();}
+            ch=key();if(ch==' ')ch=key();
+            while(ch!=EOF && ch!=10){bit(1);put(ch);ch=key();}
             bit(0);tape_put(0);
             say("Saved ");out(name);out(10);
-        }else if(!found)say("Missing\n");
-        else if(cmd=='D')say("Removed\n");
+        }else{
+            rest();scan();
+            if(!found)say("Missing\n");
+            else if(cmd=='D')say("Removed\n");
+        }
     }
 }
