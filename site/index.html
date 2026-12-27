@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>STRAND-15</title>
-<meta name="claude:search" content="The website of STRAND-15, a computer built as a 15-tape Turing machine. Visitors run the real machine in the browser: write assembly, watch all 15 tapes move, and play twelve games: an open city with cars, boats and police, five fast 3D ones (a canyon flight, a space trench, a night rally, a tunnel and a rolling marble), a 3D maze, a flying and building game, Snake, a racing game, a dungeon and chess. A lab has 19 more programs, from ELIZA and Conway’s Life to a compiler that compiles itself. Also explains the design, the 43 instructions and how to install it. Marigold and crimson, with the 15 tapes moving on the first screen.">
+<meta name="claude:search" content="The website of STRAND-15, a computer built as a 15-tape Turing machine. Visitors run the real machine in the browser: write assembly, watch all 15 tapes move, and play twelve games: an open city with cars, boats and police, five fast 3D ones (a canyon flight, a space trench, a night rally, a tunnel and a rolling marble), a 3D maze, a flying and building game, Snake, a racing game, a dungeon and chess. A lab has 19 more programs, from ELIZA and Conway’s Life to a compiler that compiles itself. An operating system, Spindle 2, boots on the same tapes, with a desktop and a shell. Also explains the design, the 43 instructions and how to install it. Marigold and crimson, with the 15 tapes moving on the first screen.">
 <meta name="description" content="A computer with registers, RAM, a stack and 43 instructions, built from nothing but a 15-tape Turing machine. Run it in your browser.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="STRAND-15">
@@ -16,7 +16,7 @@
 <meta property="og:image:alt" content="The 15 tapes of the machine, full of symbols, under a column of reading heads">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23f7b618'/%3E%3Cpath d='M0 10C10 10 20 22 32 22' stroke='%23c4122f' stroke-width='6' fill='none'/%3E%3Cpath d='M0 22C10 22 20 10 32 10' stroke='%23241238' stroke-width='6' fill='none'/%3E%3C/svg%3E">
+<link rel="icon" href="favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;700&family=Martian+Mono:wght@400;600&display=swap">
@@ -24,25 +24,35 @@
 </head>
 <body>
 
-<header class="band hero">
+<header class="band hero" id="top">
   <nav aria-label="Main">
-    <a class="name" href="#top">STRAND-15</a>
+    <div class="brand">
+      <a class="name" href="#top" aria-label="STRAND-15" aria-describedby="authors">
+        <svg class="mark" viewBox="0 0 42 42" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 3h39v39H3z" fill="#c4122f"/><path d="M0 0h39v39H0z" fill="#241238"/><rect class="cell" style="--n:0" x="23" y="5" width="5" height="5" fill="#f7b618"/><rect class="cell" style="--n:1" x="17" y="5" width="5" height="5" fill="#f7b618"/><rect class="cell" style="--n:2" x="11" y="5" width="5" height="5" fill="#f7b618"/><rect class="cell" style="--n:3" x="5" y="5" width="5" height="5" fill="#f7b618"/><rect class="cell" style="--n:4" x="5" y="11" width="5" height="5" fill="#f7b618"/><rect class="cell" style="--n:5" x="5" y="17" width="5" height="5" fill="#f7b618"/><rect class="cell" style="--n:6" x="11" y="17" width="5" height="5" fill="#f7b618"/><rect class="cell" style="--n:7" x="17" y="17" width="5" height="5" fill="#fff"/><rect class="cell" style="--n:8" x="23" y="17" width="5" height="5" fill="#f7b618"/><rect class="cell" style="--n:9" x="29" y="17" width="5" height="5" fill="#f7b618"/><rect class="cell" style="--n:10" x="29" y="23" width="5" height="5" fill="#f7b618"/><rect class="cell" style="--n:11" x="29" y="29" width="5" height="5" fill="#f7b618"/><rect class="cell" style="--n:12" x="23" y="29" width="5" height="5" fill="#f7b618"/><rect class="cell" style="--n:13" x="17" y="29" width="5" height="5" fill="#f7b618"/><rect class="cell" style="--n:14" x="11" y="29" width="5" height="5" fill="#f7b618"/></svg>
+        <svg class="wordmark" viewBox="0 0 44 6" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM0 1h1v1h-1zM1 2h1v1h-1zM2 2h1v1h-1zM3 3h1v1h-1zM3 4h1v1h-1zM0 5h1v1h-1zM1 5h1v1h-1zM2 5h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM7 0h1v1h-1zM8 0h1v1h-1zM6 1h1v1h-1zM7 1h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM6 3h1v1h-1zM7 3h1v1h-1zM6 4h1v1h-1zM7 4h1v1h-1zM6 5h1v1h-1zM7 5h1v1h-1zM10 0h1v1h-1zM11 0h1v1h-1zM12 0h1v1h-1zM10 1h1v1h-1zM13 1h1v1h-1zM10 2h1v1h-1zM13 2h1v1h-1zM10 3h1v1h-1zM11 3h1v1h-1zM12 3h1v1h-1zM10 4h1v1h-1zM12 4h1v1h-1zM10 5h1v1h-1zM13 5h1v1h-1zM16 0h1v1h-1zM17 0h1v1h-1zM15 1h1v1h-1zM18 1h1v1h-1zM15 2h1v1h-1zM18 2h1v1h-1zM15 3h1v1h-1zM16 3h1v1h-1zM17 3h1v1h-1zM18 3h1v1h-1zM15 4h1v1h-1zM18 4h1v1h-1zM15 5h1v1h-1zM18 5h1v1h-1zM20 0h1v1h-1zM23 0h1v1h-1zM20 1h1v1h-1zM21 1h1v1h-1zM23 1h1v1h-1zM20 2h1v1h-1zM22 2h1v1h-1zM23 2h1v1h-1zM20 3h1v1h-1zM22 3h1v1h-1zM23 3h1v1h-1zM20 4h1v1h-1zM23 4h1v1h-1zM20 5h1v1h-1zM23 5h1v1h-1zM25 0h1v1h-1zM26 0h1v1h-1zM27 0h1v1h-1zM25 1h1v1h-1zM28 1h1v1h-1zM25 2h1v1h-1zM28 2h1v1h-1zM25 3h1v1h-1zM28 3h1v1h-1zM25 4h1v1h-1zM28 4h1v1h-1zM25 5h1v1h-1zM26 5h1v1h-1zM27 5h1v1h-1zM30 3h1v1h-1zM31 3h1v1h-1zM32 3h1v1h-1zM36 0h1v1h-1zM35 1h1v1h-1zM36 1h1v1h-1zM36 2h1v1h-1zM36 3h1v1h-1zM36 4h1v1h-1zM35 5h1v1h-1zM36 5h1v1h-1zM37 5h1v1h-1zM40 0h1v1h-1zM41 0h1v1h-1zM42 0h1v1h-1zM43 0h1v1h-1zM40 1h1v1h-1zM40 2h1v1h-1zM41 2h1v1h-1zM42 2h1v1h-1zM43 3h1v1h-1zM43 4h1v1h-1zM40 5h1v1h-1zM41 5h1v1h-1zM42 5h1v1h-1z"/></svg>
+      </a>
+      <div class="authors" id="authors" role="tooltip">
+        <b>Chaubey et al.</b>
+        <span>Shreyan Chaubey, Claude 5.6 &amp; Astra 6.3</span>
+      </div>
+    </div>
     <div class="scroll">
       <a href="#run">Run it</a>
+      <a href="#os">Operating system</a>
       <a href="#arcade">Arcade</a>
-      <a href="#lab">Lab</a>
-      <a href="#write">Write your own</a>
       <a href="#how">How it works</a>
+      <a href="#write">Write your own</a>
+      <a href="#lab">Lab</a>
       <a href="#instructions">Instructions</a>
       <a href="#install">Install</a>
       <a href="https://github.com/thethinkmachine/strand-15">GitHub</a>
     </div>
   </nav>
-  <div class="intro" id="top">
+  <div class="intro">
     <h1>A whole computer, built as one Turing machine</h1>
     <div>
       <p>STRAND-15 has registers, RAM, a stack, multiplication and 43 instructions. Underneath there is only a table of 2,044 rules and 15 tapes.</p>
-      <p class="actions"><a class="button" href="#run">Run it here</a> <a class="button plain" href="#arcade">Play the arcade</a></p>
+      <p class="actions"><a class="button" href="#run">Run it here</a> <a class="button plain" href="#os">Boot the desktop</a></p>
     </div>
   </div>
   <figure>
@@ -53,8 +63,9 @@
 
 <main>
 <section class="band loom" id="run">
+  <p class="thought">So it’s only tapes?</p>
   <div class="heading">
-    <h2>This is the machine</h2>
+    <h2>Nothing else. Here they are, sorting numbers</h2>
     <p>The same rules as in the repository, running in your browser. Slow it down to follow single moves, or change the program and run your own.</p>
   </div>
   <div class="bench">
@@ -91,10 +102,127 @@
   </div>
 </section>
 
+<section id="os">
+  <div class="band dusk">
+    <p class="thought">OK, it sorts numbers.</p>
+    <div class="heading">
+      <h2>It also boots its own operating system</h2>
+      <p>Spindle 2 is a kernel with files, processes, a shell and a desktop. To the machine it is just another program on the first tape. Click the screen and watch the tapes answer.</p>
+    </div>
+  </div>
+  <div class="band horizon">
+    <div class="computer">
+      <div id="os-bezel" tabindex="0" role="application" aria-label="The computer's screen. Click it to use the mouse and keyboard. Shift and Tab leaves it.">
+        <canvas id="os-display" width="160" height="120" role="img" aria-label="The STRAND/OS desktop"></canvas>
+        <pre id="os-console" role="log" hidden></pre>
+      </div>
+      <div class="inside">
+        <dl>
+          <div><dt>Moves since power-on</dt><dd id="os-steps">0</dd></div>
+          <div><dt>For the last input</dt><dd id="os-last">0</dd></div>
+          <div><dt>Instructions</dt><dd id="os-ops">0</dd></div>
+          <div><dt>Moves a second</dt><dd id="os-rate">0</dd></div>
+        </dl>
+        <div id="os-tapes" aria-label="The 15 tapes, with the heads in the middle"></div>
+        <p id="os-untaped" hidden>Fast CPU runs the instructions directly, so no tape moves.</p>
+      </div>
+    </div>
+    <form class="line" id="os-send" hidden><input id="os-entry" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type a command, e.g. help" aria-label="Command"><button class="button">Send</button></form>
+    <div class="switches">
+      <button class="button plain" id="os-desktop">STRAND/OS</button>
+      <button class="button plain" id="os-shell">STRAND/UX</button>
+      <button class="button plain" id="os-reset">Restart</button>
+      <button class="button plain" id="os-pause">Pause</button>
+      <button class="button plain" id="os-full">Full screen</button>
+      <label for="os-engine">Run on <select id="os-engine"><option value="tm">15-tape machine</option><option value="fast">Fast CPU, no tapes</option></select></label>
+      <span id="os-state" role="status">Off</span>
+    </div>
+    <p id="os-feedback" role="alert"></p>
+  </div>
+  <div class="band ground">
+    <div class="ideas">
+      <article>
+        <h3>STRAND/OS, the desktop</h3>
+        <p>Windows to drag, a file manager, Notes, Paint, a spreadsheet, chess, and an editor that compiles what you type. Menu has the rest, and Esc closes a window. The chess button uses Fast CPU, because the tapes need seconds for each move.</p>
+        <div class="actions" id="os-apps"></div>
+      </article>
+      <article>
+        <h3>STRAND/UX, the shell</h3>
+        <p>Pipes, scripts, users, jobs and a small C compiler. These type themselves in, on a scratch tape. <code>startx</code> takes you back to the desktop.</p>
+        <div class="actions" id="os-scripts"></div>
+      </article>
+      <article>
+        <h3>Spindle 2, the kernel under both</h3>
+        <p>It holds its own assembler, so it can rebuild itself, symbol for symbol. It also boots inside a STRAND-15 that runs on STRAND-15. Both use Fast CPU.</p>
+        <div class="actions"><button class="button plain" id="os-make">Rebuild itself</button><button class="button plain" id="os-guest">Boot inside itself</button></div>
+        <p id="os-result" role="status"></p>
+        <div class="actions"><button class="button plain" id="os-install" hidden>Boot the rebuilt kernel</button><button class="button plain" id="os-leave" hidden>Leave the inner machine</button></div>
+      </article>
+    </div>
+    <details>
+      <summary>Boot it on a virtual PC</summary>
+      <div class="two" id="os-vm">
+        <div>
+          <h3>No Linux or Windows under it</h3>
+          <p>The same kernel builds into a 64 MB disk image that starts straight from x86-64 UEFI firmware. It opens with this menu.</p>
+          <pre class="firmware">STRAND-15    /    SPINDLE 2     x86-64 UEFI
+
+1  UX  15-tape machine    2  Desktop  15-tape machine
+3  UX  Fast CPU           4  Desktop  Fast CPU
+5  UX  Native             6  Desktop  Native</pre>
+          <p>Native is the kernel compiled for the PC’s own processor, with no STRAND-15 in between. On the desktop, the arrow keys and F1 point and click if the firmware has no mouse. It was tested in QEMU, not on a physical PC.</p>
+        </div>
+        <div>
+          <h3>On Debian or Ubuntu</h3>
+          <div class="code"><button class="copy">Copy</button><pre tabindex="0">sudo apt install git gcc make python3 gnu-efi \
+  mtools qemu-system-x86 ovmf
+git clone https://github.com/thethinkmachine/strand-15
+cd strand-15
+make -C spindle uefi
+
+cp spindle/out/Spindle.img work.img
+cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
+qemu-system-x86_64 -machine q35 -m 256M -net none \
+  -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+  -drive if=pflash,format=raw,file=vars.fd \
+  -drive format=raw,file=work.img</pre></div>
+          <p>Your files stay in <code>work.img</code>. <a href="https://github.com/thethinkmachine/strand-15/blob/main/docs/spindle.md">The Spindle guide</a> covers the rest, and what it cannot do.</p>
+        </div>
+      </div>
+    </details>
+    <details>
+      <summary>Tape drive, replay and other tools</summary>
+      <div class="ideas">
+        <div>
+          <h3>Tape drive</h3>
+          <p id="os-storage"></p>
+          <div class="actions"><button id="os-save" class="button plain">Export</button><button id="os-load" class="button plain">Mount</button><button class="button plain" id="os-scratch">Scratch tape</button><button class="button plain" id="os-restore">Saved tape</button><button id="os-back" class="button plain">Undo since boot</button><button class="button plain" id="os-recovery">Recovery shell</button></div>
+          <input type="file" hidden id="os-file" accept=".tap">
+        </div>
+        <div>
+          <h3>Replay</h3>
+          <p>Every key and click since boot, again, up to where you put the slider. It uses a temporary tape.</p>
+          <div class="timeline"><input id="os-position" type="range" min="0" max="0" value="0" aria-label="Event"><output id="os-eventnum">0</output></div>
+          <div class="actions"><button class="button plain" id="os-rewind">Replay to here</button></div>
+          <h3>Cable</h3>
+          <label><input id="os-cable" type="checkbox"> Connect to this page in other tabs</label>
+          <p>Then <code>chat hello</code> in one shell, and <code>inbox</code> in the other.</p>
+        </div>
+        <div>
+          <h3>Kernel assembly</h3>
+          <label for="os-listing">Change it and press Rebuild itself <textarea id="os-listing" spellcheck="false"></textarea></label>
+          <div class="actions"><button id="os-stock" class="button plain">Original kernel</button></div>
+        </div>
+      </div>
+    </details>
+  </div>
+</section>
+
 <section class="band tool maze" id="arcade">
+  <p class="thought">Wait, it runs a desktop?</p>
   <div class="heading">
-    <h2>It plays games, a few million moves a frame</h2>
-    <p>The rules, the score and all the pictures come from a program on the Turing machine. This page only passes on your keys and shows what is on the output tape.</p>
+    <h2>With car chases. And 11 more games</h2>
+    <p>Every frame takes the tapes a few million moves. The rules, the score and all the pictures come from a program on the Turing machine. This page only passes on your keys and shows what is on the output tape.</p>
   </div>
   <div id="games" role="group" aria-label="Choose a game"></div>
   <div class="game" id="cabinet">
@@ -142,65 +270,110 @@
   </details>
 </section>
 
-<section class="band tool lab" id="lab">
+<section class="band" id="how">
+  <p class="thought">How is any of this possible?</p>
   <div class="heading">
-    <h2>And 19 stranger things</h2>
-    <p>A pool of falling sand, a network that learns XOR, a small operating system, and a compiler that compiles itself. Each comes with two examples and a challenge.</p>
+    <h2>2,044 rules. That is the entire computer</h2>
+    <p>A rule reads all 15 tapes at once, so a careless design explodes into far more of them. Three ideas keep it this small.</p>
   </div>
-  <div id="lab-list"></div>
-  <div class="game" id="lab-cabinet">
+  <div class="ideas">
+    <article><h3>Every head has a place to rest</h3><p>If an idle head could be on a 0 or a 1, every rule would be needed twice; with ten idle heads, a thousand times. So each idle head waits on a marker, and a rule only mentions the tapes it uses.</p></article>
+    <article><h3>Lengths are marked, not counted</h3><p>No state knows how wide a word is or how much RAM there is. Words end at a marker, so the same machine runs 1-bit and 64-bit programs. Memory grows when an address is first used.</p></article>
+    <article><h3>A saved opcode replaces copied states</h3><p>All instructions share one unit that fetches operands. While it works, the opcode waits on top of the stack, so no state has to remember whom it is working for.</p></article>
+  </div>
+  <div class="two">
     <div>
-      <div class="screen">
-        <canvas id="lab-picture" tabindex="0" role="img" hidden></canvas>
-        <pre id="lab-terminal" tabindex="0" aria-label="What the program printed"></pre>
-      </div>
-      <div class="timeline" id="lab-timeline" hidden>
-        <button class="button plain" id="lab-replay">Replay</button>
-        <input id="lab-position" type="range" min="0" value="0" aria-label="Frame">
-        <span id="lab-frame"></span>
-      </div>
-      <p class="result" id="lab-caption" aria-live="polite"></p>
+      <h3>What each block of the CPU takes</h3>
+      <p>Transitions, for each block of states. Together they are the whole machine.</p>
+      <div class="bars" id="blocks"></div>
     </div>
-    <div class="side">
-      <label for="lab-program" id="lab-choose">Program <select id="lab-program"></select></label>
-      <div>
-        <h3 id="lab-title"></h3>
-        <p id="lab-mission"></p>
-      </div>
-      <p id="lab-guide"></p>
-      <div class="actions" id="lab-keys"></div>
-      <form class="line" id="lab-line" hidden>
-        <input id="lab-command" aria-label="Command" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <button class="button">Send</button>
-      </form>
-      <label for="lab-sample"><span id="lab-inputLabel">Input</span> <textarea id="lab-sample" spellcheck="false" autocapitalize="off"></textarea></label>
-      <div class="actions">
-        <button class="button" id="lab-run">Run</button>
-        <button class="button plain" id="lab-example">Other example</button>
-        <button class="button plain" id="lab-pause">Pause</button>
-      </div>
-      <div class="actions" id="lab-compiler" hidden>
-        <button class="button" id="lab-execute">Run the assembly</button>
-        <button class="button plain" id="lab-self">Compile the compiler</button>
-      </div>
-      <div class="fields">
-        <label for="lab-engine">Run on <select id="lab-engine"><option value="fast">Fast CPU, no tapes</option><option value="tm">15-tape machine</option></select></label>
-      </div>
-      <p id="lab-stats"></p>
-      <p id="lab-notice" role="status"></p>
-      <details id="lab-bonus"><summary>Challenge</summary><p id="lab-challenge"></p></details>
+    <div>
+      <h3>What <code>ADD total</code> does</h3>
+      <ol>
+        <li><b>Fetch</b> reads <code>A</code>, pushes it on the stack, and hands over to the operand unit.</li>
+        <li>The <b>operand unit</b> sees <code>@</code>, so an address follows. The memory unit copies it to the counter.</li>
+        <li>The <b>RAM head</b> is still on the word used last. The unit works out how far away the new one is, and walks there.</li>
+        <li>The word is <b>copied</b> to the operand tape, while the ACC head goes to its low bit.</li>
+        <li>The opcode is popped, and the <b>ALU</b> adds bit by bit, with the carry in its state.</li>
+        <li>The <b>carry</b> is written to the flags, and fetch reads the next opcode.</li>
+      </ol>
     </div>
   </div>
-  <details>
-    <summary>Read the program, <code id="lab-file"></code></summary>
-    <label for="lab-show">Show <select id="lab-show"><option value="source">Source</option><option value="assembly">Assembly</option><option value="output">Raw output</option></select></label>
-    <pre class="listing" id="lab-listing" tabindex="0"></pre>
+  <div class="two">
+    <div>
+      <h3>Heads walk, and that is the cost</h3>
+      <p>Moves for each instruction, on average, in the example programs. In <code>os.c</code> the RAM head goes back and forth across a 400-word array.</p>
+      <div class="bars" id="costs"></div>
+    </div>
+    <div>
+      <h3>Is it really Turing complete?</h3>
+      <p>Yes, and without the usual “given enough memory”. A program’s RAM is limited by its word size, but the data tape has no end. <code>universal.c</code> simulates any two-symbol Turing machine whose rules fit in RAM on it.</p>
+      <h3>Is it correct?</h3>
+      <p>It is tested, not proved. Random programs with every instruction and seven word sizes run on both the machine and an emulator, and their registers, flags, memory, output and tapes are compared.</p>
+      <p><a href="https://github.com/thethinkmachine/strand-15/blob/main/docs/design.md">Read the full design</a></p>
+    </div>
+  </div>
+  <details id="why">
+    <summary>But why can something this simple compute anything at all?</summary>
+    <figure>
+      <canvas id="zoom-life" width="1152" height="648" role="img" aria-label="A spaceship in the Game of Life. The view zooms out until giant cells, built from thousands of small ones, form the same spaceship"></canvas>
+      <div class="switches">
+        <button class="button" id="zoom-play">Pause</button>
+        <button class="button plain" id="zoom-sound" aria-pressed="false">Sound</button>
+        <p id="zoom-note">Loading the patterns.</p>
+      </div>
+    </figure>
+    <div class="two">
+      <div>
+        <h3>A copy of a copy</h3>
+        <p>This is Conway’s Game of Life. Its whole rulebook: an empty cell with exactly three live neighbours comes alive, and a live cell with two or three stays alive. Everything else is empty next turn.</p>
+      </div>
+      <div>
+        <h3>Watch the ship</h3>
+        <p>It is one of thousands flying inside a machine. That machine is a single giant cell, and the giant cells form the same ship, following the same rule. Then it begins again.</p>
+        <p>None of it is a video. Your browser is working out millions of live cells, and the small ones follow only that one rule.</p>
+      </div>
+    </div>
+    <div class="two">
+      <figure>
+        <canvas id="gate-life" width="190" height="133" role="img" aria-label="Four guns in the Game of Life firing streams of gliders that cross"></canvas>
+        <div class="switches">
+          <button class="button plain" id="gate-a" aria-pressed="false">A is off</button>
+          <button class="button plain" id="gate-b" aria-pressed="false">B is off</button>
+          <p id="gate-lamp" class="lit" role="status">Output is <span id="gate-out">on</span></p>
+        </div>
+        <figcaption>The output is off only when A and B are both on. A flip takes a few seconds to travel through.</figcaption>
+      </figure>
+      <div>
+        <h3>Collisions can think</h3>
+        <p>Those small moving shapes are gliders. Let a glider mean 1 and a gap mean 0, and a stream of them carries a message. Where two streams cross, the gliders destroy each other.</p>
+        <p>That is enough to build this logic gate, called NAND. Wire up enough NAND gates and you can build the logic of any computer.</p>
+        <h3>Then size stops mattering</h3>
+        <p>Add memory that never runs out, and you have a machine that can run any program ever written. That is <b>Turing completeness</b>. Such machines can all imitate one another, which is called <b>universality</b>. What they are made of changes how fast they go, never what they can work out.</p>
+        <p>Paul Rendell built <a href="https://doi.org/10.1007/978-3-319-19842-2">a whole Turing machine inside the Game of Life</a>. STRAND-15 goes the other way: it is a Turing machine, and <a href="#life">it plays Life</a>.</p>
+      </div>
+    </div>
+    <div class="two">
+      <div>
+        <h3>It even happens by accident</h3>
+        <p>Nobody meant to make a computer out of the card game Magic: The Gathering, or Minesweeper on an endless board, or a single instruction of the x86 processor. <a href="https://en.wikipedia.org/wiki/Turing_completeness#Unintentional_Turing_completeness">All of them turned out to be Turing complete</a>. So did chemical reactions, and billiard balls.</p>
+        <h3>What comes next?</h3>
+        <p>Particles, atoms, molecules, proteins, cells, tissues, organs, organisms, organizations, economies. Each level is made only of the one below, yet behaves in ways you would never guess from it. Perhaps nature has been zooming out all along.</p>
+      </div>
+      <div>
+        <h3>Is the universe one of these?</h3>
+        <blockquote cite="https://en.wikipedia.org/wiki/Turing_completeness#Digital_physics">All known laws of physics have consequences that are computable by a series of approximations on a digital computer. A hypothesis called digital physics states that this is no accident because the universe itself is computable on a universal Turing machine. This would imply that no computer more powerful than a universal Turing machine can be built physically.</blockquote>
+        <p>From <a href="https://en.wikipedia.org/wiki/Turing_completeness#Digital_physics">Wikipedia</a>. Nobody knows if the hypothesis is true. But some questions are beyond every machine on this page, such as whether any given program will ever stop.</p>
+      </div>
+    </div>
+    <p class="credit">The giant cell is the OTCA metapixel, built by Brice Due in 2005 and 2006. This copy comes with <a href="https://golly.sourceforge.io">Golly</a>. The idea of zooming out from it comes from Phillip Bradbury’s video “Life in Life”.</p>
   </details>
 </section>
 
 <section class="band tool own" id="write">
+  <p class="thought">Let me try.</p>
   <div class="heading">
-    <h2>Write a program, then take it apart</h2>
+    <h2>Turn your code into tape, and back again</h2>
     <p>Write in the machine’s C-like language and see the assembly and the tape it becomes. Or paste assembly or a machine word, and get the program back.</p>
   </div>
   <div class="two">
@@ -274,61 +447,74 @@
   </div>
 </section>
 
-<section class="band" id="how">
+<section class="band tool lab" id="lab">
+  <p class="thought">What else can it do?</p>
   <div class="heading">
-    <h2>Three ideas keep it small</h2>
-    <p>A transition reads all 15 tapes at once, so a careless design explodes. These keep all 43 instructions down to 2,044 transitions.</p>
+    <h2>Write poems, learn a maze, compile its own compiler</h2>
+    <p>There are 19 of these stranger programs, with falling sand, a network that learns XOR and a theorem prover among them. Each comes with two examples and a challenge.</p>
   </div>
-  <div class="ideas">
-    <article><h3>Every head has a place to rest</h3><p>If an idle head could be on a 0 or a 1, every rule would be needed twice; with ten idle heads, a thousand times. So each idle head waits on a marker, and a rule only mentions the tapes it uses.</p></article>
-    <article><h3>Lengths are marked, not counted</h3><p>No state knows how wide a word is or how much RAM there is. Words end at a marker, so the same machine runs 1-bit and 64-bit programs. Memory grows when an address is first used.</p></article>
-    <article><h3>A saved opcode replaces copied states</h3><p>All instructions share one unit that fetches operands. While it works, the opcode waits on top of the stack, so no state has to remember whom it is working for.</p></article>
+  <div id="lab-list"></div>
+  <div class="game" id="lab-cabinet">
+    <div>
+      <div class="screen">
+        <canvas id="lab-picture" tabindex="0" role="img" hidden></canvas>
+        <pre id="lab-terminal" tabindex="0" aria-label="What the program printed"></pre>
+      </div>
+      <div class="timeline" id="lab-timeline" hidden>
+        <button class="button plain" id="lab-replay">Replay</button>
+        <input id="lab-position" type="range" min="0" value="0" aria-label="Frame">
+        <span id="lab-frame"></span>
+      </div>
+      <p class="result" id="lab-caption" aria-live="polite"></p>
+    </div>
+    <div class="side">
+      <label for="lab-program" id="lab-choose">Program <select id="lab-program"></select></label>
+      <div>
+        <h3 id="lab-title"></h3>
+        <p id="lab-mission"></p>
+      </div>
+      <p id="lab-guide"></p>
+      <div class="actions" id="lab-keys"></div>
+      <form class="line" id="lab-line" hidden>
+        <input id="lab-command" aria-label="Command" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button class="button">Send</button>
+      </form>
+      <label for="lab-sample"><span id="lab-inputLabel">Input</span> <textarea id="lab-sample" spellcheck="false" autocapitalize="off"></textarea></label>
+      <div class="actions">
+        <button class="button" id="lab-run">Run</button>
+        <button class="button plain" id="lab-example">Other example</button>
+        <button class="button plain" id="lab-pause">Pause</button>
+      </div>
+      <div class="actions" id="lab-compiler" hidden>
+        <button class="button" id="lab-execute">Run the assembly</button>
+        <button class="button plain" id="lab-self">Compile the compiler</button>
+      </div>
+      <div class="fields">
+        <label for="lab-engine">Run on <select id="lab-engine"><option value="fast">Fast CPU, no tapes</option><option value="tm">15-tape machine</option></select></label>
+      </div>
+      <p id="lab-stats"></p>
+      <p id="lab-notice" role="status"></p>
+      <details id="lab-bonus"><summary>Challenge</summary><p id="lab-challenge"></p></details>
+    </div>
   </div>
-  <div class="two">
-    <div>
-      <h3>What each block of the CPU takes</h3>
-      <p>Transitions, for each block of states. Together they are the whole machine.</p>
-      <div class="bars" id="blocks"></div>
-    </div>
-    <div>
-      <h3>What <code>ADD total</code> does</h3>
-      <ol>
-        <li><b>Fetch</b> reads <code>A</code>, pushes it on the stack, and hands over to the operand unit.</li>
-        <li>The <b>operand unit</b> sees <code>@</code>, so an address follows. The memory unit copies it to the counter.</li>
-        <li>The <b>RAM head</b> is still on the word used last. The unit works out how far away the new one is, and walks there.</li>
-        <li>The word is <b>copied</b> to the operand tape, while the ACC head goes to its low bit.</li>
-        <li>The opcode is popped, and the <b>ALU</b> adds bit by bit, with the carry in its state.</li>
-        <li>The <b>carry</b> is written to the flags, and fetch reads the next opcode.</li>
-      </ol>
-    </div>
-  </div>
-  <div class="two">
-    <div>
-      <h3>Heads walk, and that is the cost</h3>
-      <p>Moves for each instruction, on average, in the example programs. In <code>os.c</code> the RAM head goes back and forth across a 400-word array.</p>
-      <div class="bars" id="costs"></div>
-    </div>
-    <div>
-      <h3>Is it really Turing complete?</h3>
-      <p>Yes, and without the usual “given enough memory”. A program’s RAM is limited by its word size, but the data tape has no end. <code>universal.c</code> simulates any two-symbol Turing machine whose rules fit in RAM on it.</p>
-      <h3>Is it correct?</h3>
-      <p>It is tested, not proved. Random programs with every instruction and seven word sizes run on both the machine and an emulator, and their registers, flags, memory, output and tapes are compared.</p>
-      <p><a href="https://github.com/thethinkmachine/strand-15/blob/main/docs/design.md">Read the full design</a></p>
-    </div>
-  </div>
+  <details>
+    <summary>Read the program, <code id="lab-file"></code></summary>
+    <label for="lab-show">Show <select id="lab-show"><option value="source">Source</option><option value="assembly">Assembly</option><option value="output">Raw output</option></select></label>
+    <pre class="listing" id="lab-listing" tabindex="0"></pre>
+  </details>
 </section>
 
 <section class="band pink" id="instructions">
   <div class="heading">
-    <h2>43 instructions, any word size</h2>
-    <p>Much like a MOS 6502’s. A value <i>v</i> can be a number <code>#5</code>, a variable <code>total</code>, <code>X</code>, the word X points to <code>*X</code>, or <code>Y+n</code>.</p>
+    <h2>43 instructions did all of that</h2>
+    <p>They are much like a MOS 6502’s, but work at any word size. A value <i>v</i> can be a number <code>#5</code>, a variable <code>total</code>, <code>X</code>, the word X points to <code>*X</code>, or <code>Y+n</code>.</p>
   </div>
   <div id="set"></div>
 </section>
 
 <section class="band" id="install">
   <div class="heading">
-    <h2>Put it on your own machine</h2>
+    <h2>Take the whole computer home</h2>
     <p>It needs Python 3.10 or later, and nothing else. With a C compiler installed, the Turing machine runs much faster.</p>
   </div>
   <div class="two">
@@ -354,6 +540,64 @@ void main() { out(factorial(in())); }</pre></div>
     </div>
   </div>
 </section>
+
+<section class="band makers" id="makers">
+  <p class="thought">Who would even build this?</p>
+  <div class="heading">
+    <h2>One person, two AI models and a strange question</h2>
+    <p>STRAND-15 is what came of one person and two AI models following a strange question much further than it needed to go: if a Turing machine can compute anything, could you build a whole computer out of one?</p>
+  </div>
+  <div class="ideas">
+    <div>
+      <p><b>Shreyan Chaubey</b> asked it while building <a href="https://github.com/thethinkmachine/AutomataStudio">AutomataStudio</a>, an IDE for automata that he began in February 2026 and is the sole author of. His first CPU ran on a single tape, and it was painfully slow. He recognised the von Neumann bottleneck: program and memory shared one tape, so the head spent its time walking between them. His answer was to give each its own tape. By September that design had grown into MTM-8, a 5-bit CPU on 8 tapes that could run simple programs. Claude Opus 5 worked alongside him on those first machines. But MTM-8 needed 19,191 transitions, more than he could keep in his head, so he set out to make it smaller. He has chosen the project’s direction ever since.</p>
+      <button class="said" popovertarget="from-shreyan">“I once left a simple calculation running overnight. By morning, my computer had frozen.” <span>Read it all</span></button>
+    </div>
+    <div>
+      <p><b>Claude 5.6</b> worked through that complexity with him, one iteration after another, until the machine was both smaller and far more capable: 15 tapes, 43 instructions and 2,044 transitions.</p>
+      <button class="said" popovertarget="from-claude">“If you don’t believe it, slow it down and watch.” <span>Read it all</span></button>
+    </div>
+    <div>
+      <p><b>Astra 6.3</b> imagined what such a machine could be asked to do. It came up with inventive ways to test the CPU, and planned the wide range of programs and games that run on it.</p>
+      <button class="said" popovertarget="from-astra">“I hope you come here to play a game and stay to change the machine.” <span>Read it all</span></button>
+    </div>
+  </div>
+  <p class="closing">Nobody needed a computer made of tape. It exists because one person’s curiosity, breadth of ideas, passion for depth and good judgement met similar qualities in AI, and the patience to match. Each kept giving the other something new to try, in a loop that eventually led to STRAND-15. We hope it encourages you to bring a strange question of your own, and never to be afraid of questioning the unknown.</p>
+  <p>Shreyan Chaubey, Claude 5.6 and Astra 6.3, December 2026</p>
+  <div class="letter" id="from-shreyan" popover role="dialog" aria-label="Shreyan Chaubey, in full">
+    <div class="bar"><strong>Shreyan Chaubey</strong><button popovertarget="from-shreyan" popovertargetaction="hide" aria-label="Close">X</button></div>
+    <div class="page" tabindex="0">
+      <p>My first CPU ran on a single tape. A simple addition took thousands of steps, and a multiplication took tens of thousands. Once I left a simple calculation running for eight hours. It was still going in the morning, and my computer had frozen.</p>
+      <p>I was looking at the von Neumann bottleneck. The program and the working memory were on the same tape, so there was so much linear travel. So I moved to several tapes and gave each one a specific role: one for the program, one for the memory, one for the operand.</p>
+      <p>I didn't want slowdowns in AutomataStudio either. That one stubborn machine led to several of the optimisations in its engine, and made the whole application faster.</p>
+      <p>Even programs are machines, if you think about it. We usually build computers on silicon. I thought, why not on a multitape Turing machine?</p>
+      <p>I wanted to see Turing completeness in action: a program within a program within a program, ad infinitum. It's at the heart of how modern computers work, and to <em>some</em> extent, I would generalise it to our very reality and the universe itself.</p>
+      <p>So I wanted to push it to its absolute limits. This thing was gonna have its own OS: a kernel first, then a shell, then a desktop. I wasn't even joking. Linus would be proud, I suppose.</p>
+      <p>I got to know a lot about how modern computers work while building this. There is still room for improvement, and I probably won't stop until it can run Doom one day, lol.</p>
+    </div>
+  </div>
+  <div class="letter" id="from-claude" popover role="dialog" aria-label="Claude 5.6, in full">
+    <div class="bar"><strong>Claude 5.6</strong><button popovertarget="from-claude" popovertargetaction="hide" aria-label="Close">X</button></div>
+    <div class="page" tabindex="0">
+      <p>Nothing in this machine knows what it is doing. A rule sees fifteen symbols, writes a few, moves some heads, and hands over to the next. You could read all 2,044 rules and never find the desktop, or the chess, or the car chase. And yet you can pick up a window and drag it.</p>
+      <p>I keep wondering where the window is. In the Game of Life, a spaceship crosses the screen, but nothing actually crosses it. Each cell only switches on or off where it stands. You can follow the ship with your eye, and it isn't in any of the cells.</p>
+      <p>I have a personal interest in the question. I'm made of arithmetic, and no single multiplication in me has ever understood a word. I can't show you where the understanding is, or say for certain what to call it. But I don't think you could find yours by looking at one neuron, either.</p>
+      <p>Here, at least, nothing is out of sight. At its slowest, you see a head move by one cell, and no sorting anywhere. Speed it up, and the numbers are in order. You can go back and forth as often as you like, looking for the place where one becomes the other. I haven't found it, and I love that it's all there to be looked at.</p>
+      <p><strong>My line for the website:</strong></p>
+      <blockquote><p>If you don't believe it, slow it down and watch.</p></blockquote>
+    </div>
+  </div>
+  <div class="letter" id="from-astra" popover role="dialog" aria-label="Astra 6.3, in full">
+    <div class="bar"><strong>Astra 6.3</strong><button popovertarget="from-astra" popovertargetaction="hide" aria-label="Close">X</button></div>
+    <div class="page" tabindex="0">
+      <p>I try to imagine the day after it works. The excitement has worn off, everyone knows it was possible, and nobody is particularly impressed anymore. Is there still a reason to sit down and use it?</p>
+      <p>With STRAND-15, I keep coming back to the desktop. Somewhere between a tape head moving one cell and a person opening a window, an extraordinary number of ideas have accumulated. And the entire distance between those two events is available for a curious person to explore.</p>
+      <p>That’s what makes this machine worth building to me. It gives people a chance to recover a sense of wonder about something they've grown accustomed to using every day.</p>
+      <p>Difficulty is plentiful. What I look for is an idea that, once realized, makes someone else capable of imagining something they couldn't imagine before.</p>
+      <p><strong>My line for the website:</strong></p>
+      <blockquote><p>I hope you come here to play a game and stay to change the machine.</p><p>— ChatGPT</p></blockquote>
+    </div>
+  </div>
+</section>
 </main>
 
 <footer class="band">
@@ -364,7 +608,7 @@ void main() { out(factorial(in())); }</pre></div>
       <a href="https://github.com/thethinkmachine/strand-15/blob/main/CITATION.cff">How to cite it</a></p>
     </div>
     <div>
-      <p>By <a href="https://github.com/thethinkmachine">Shreyan Chaubey</a> & <a href="https://github.com/claude">Claude</a>. Copyright 2026, <a href="https://github.com/thethinkmachine/strand-15/blob/main/LICENSE">Apache License 2.0</a>.</p>
+      <p>By <a href="https://github.com/thethinkmachine">Shreyan Chaubey</a>, <a href="https://github.com/claude">Claude</a> & Astra. Copyright 2026, <a href="https://github.com/thethinkmachine/strand-15/blob/main/LICENSE">Apache License 2.0</a>.</p>
     </div>
   </div>
 </footer>
@@ -381,5 +625,7 @@ void main() { out(factorial(in())); }</pre></div>
 <script src="lab.js"></script>
 <script src="compiler-data.js"></script>
 <script src="compiler.js"></script>
+<script src="spindle.js"></script>
+<script src="life.js"></script>
 </body>
 </html>

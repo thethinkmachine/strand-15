@@ -1,0 +1,148 @@
+// An editor and a stack compiler. S15X files store relocatable opcode/word
+// records. Only validated instructions can enter the native loader.
+void editline(){
+    word i;
+    if(line[0]=='.' && line[1]=='q'){edit=0;return;}
+    if(line[0]=='.' && line[1]=='p'){
+        for(i=0;i<editlen;i++)out(textbuf[i]);return;
+    }
+    if(line[0]=='.' && line[1]=='d'){
+        if(editlen)editlen--;
+        while(editlen && textbuf[editlen-1]!=10)editlen--;
+        return;
+    }
+    if(line[0]=='.' && !line[1]){
+        count=editlen;
+        for(i=0;i<count;i++)buf[i]=textbuf[i];
+        if(store(edit,0)){edit=0;say("Saved\n");}else fail();
+        count=0;return;
+    }
+    if(editlen+cur>=255){say("Full\n");return;}
+    for(i=0;i<cur;i++)textbuf[editlen++]=line[i];
+    textbuf[editlen++]=10;
+}
+void editor(){
+    word i,id=path(a,1);
+    if(tab[id]!=1 || !writable(id)){fail();return;}
+    edit=id;editlen=length[id];
+    for(i=0;i<editlen;i++)textbuf[i]=raw[id*256+i];
+    say("Append lines. .p print  .d undo line  . save  .q cancel\n");
+}
+void ins(word op,word v){
+    if(count>252){err=1;return;}
+    buf[count++]=op;buf[count++]=v&255;buf[count++]=v>>8;
+}
+void header(){
+    count=0;ins('S',0x5831);
+}
+// Compile unsigned literals, arithmetic and character output.
+void compile(word id){
+    word p=0,c,n,d=0,j=length[id];
+    header();
+    while(p<j){
+        c=raw[id*256+p++];
+        if(c<=32)continue;
+        if(c>='0' && c<='9'){
+            n=c-48;
+            while(p<j){
+                c=raw[id*256+p];
+                if(c<'0' || c>'9')break;
+                n=n*10+c-48;p++;
+            }
+            ins('I',n);ins('p',0);d++;
+        }else if(c=='"'){
+            while(p<j && raw[id*256+p]!='"'){
+                ins('I',raw[id*256+p]);ins('.',0);p++;
+            }
+            if(p==j){err=1;break;}
+            p++;
+        }else if(c=='.'){
+            if(!d){err=1;break;}
+            ins('q',0);ins('.',0);d--;
+        }else if(c=='+' || c=='-' || c=='*' || c=='&'){
+            if(d<2){err=1;break;}
+            ins('q',0);ins('U',0);ins('q',0);
+            ins(c=='+'?'A':c=='-'?'S':c=='*'?'m':'N',0);ins('p',0);d--;
+        }else{err=1;break;}
+    }
+    if(d==1)ins('q',0);
+    if(!d)ins('I',0);
+    ins('R',0);
+    if(d>1)err=1;
+}
+// A small mnemonic assembler with immediate operands.
+void assemblefile(word id){
+    word i=0,j=length[id],h,c,v,depth=0;
+    header();
+    while(i<j){
+        while(i<j && raw[256*id+i]<=32)i++;
+        if(i==j)break;
+        h=0;
+        while(i<j && raw[256*id+i]>32)h=h*33+raw[256*id+i++];
+        while(i<j && raw[256*id+i]<=32)i++;
+        if(i<j && raw[256*id+i]=='#')i++;
+        v=0;
+        while(i<j && raw[256*id+i]>='0' && raw[256*id+i]<='9')v=v*10+raw[256*id+i++]-48;
+        if(h==KEY("LDA"))ins('I',v);
+        else if(h==KEY("ADD"))ins('+',v);
+        else if(h==KEY("SUB"))ins('-',v);
+        else if(h==KEY("MUL"))ins('*',v);
+        else if(h==KEY("SHL"))ins('<',0);
+        else if(h==KEY("SHR"))ins('>',0);
+        else if(h==KEY("OUT"))ins('.',0);
+        else if(h==KEY("RET"))break;
+        else{err=1;break;}
+    }
+    ins('R',0);
+}
+word opcheck(word c){
+    return c=='T'||c=='V'||c=='I'||c=='+'||c=='-'||c=='*'||c=='A'||c=='S'||c=='m'||c=='N'||
+           c=='U'||c=='p'||c=='q'||c=='<'||c=='>'||c=='.'||c=='R';
+}
+void loadapp(word id,word show){
+    word i,c,v,n=length[id],d=0,s=id*256;
+    if(!readable(id) || tab[id]!=1 || !(flag[id]&1) || n<6 || n%3 || raw[s]!='S' || raw[s+1]!='1' ||
+       raw[s+2]!='X' || raw[s+n-3]!='R'){fail();return;}
+    for(i=3;i<n;i+=3){
+        c=raw[s+i];
+        if(!opcheck(c) || (c=='R' && i!=n-3) || (c=='q' && !d)){fail();return;}
+        if((c=='V' || c=='T') && (raw[s+i+1]>=26 || raw[s+i+2])){fail();return;}
+        if(c=='p')d++;
+        if(c=='q')d--;
+    }
+    if(d){fail();return;}
+    for(i=3;i<n;i+=3){
+        c=raw[s+i];v=raw[s+i+1]+(raw[s+i+2]<<8);
+        if(show){put(c);put(32);num(v);newline();continue;}
+        if(c=='V'){emitop('I');emitw(memory+v);emitop('U');emitop('0');emitop('I');emitop('*');}
+        if(c=='T'){emitop('p');emitop('0');emitop('I');emitw(memory+v);emitop('U');emitop('0');emitop('q');emitop('0');emitop('T');emitop('*');}
+        if(c=='I'){emitop('I');emitw(v);}
+        if(c=='+'){emitop('A');emitw(v);}
+        if(c=='-'){emitop('S');emitw(v);}
+        if(c=='*'){emitop('m');emitw(v);}
+        if(c=='A'){emitop('A');emitop('x');}
+        if(c=='S'){emitop('S');emitop('x');}
+        if(c=='m'){emitop('m');emitop('x');}
+        if(c=='N'){emitop('N');emitop('x');}
+        if(c=='U'){emitop('U');emitop('0');}
+        if(c=='p'){emitop('p');emitop('0');}
+        if(c=='q'){emitop('q');emitop('0');}
+        if(c=='.'){emitop('N');emitw(127);emitop('.');emitop('0');}
+        if(c=='<'){emitop('<');emitop('0');}
+        if(c=='>'){emitop('>');emitop('0');}
+        if(c=='R'){emitop('R');emitop('0');}
+    }
+    if(!show){v=run();accresult=v;if(gui)return;say("\nACC ");num(v);newline();}
+}
+void tool(){
+    word id=path(a,0),target;
+    if(tab[id]!=1 || !readable(id)){fail();return;}
+    if(cmd==KEY("exec") || cmd==KEY("disasm")){loadapp(id,cmd==KEY("disasm"));return;}
+    if(cmd==KEY("as"))assemblefile(id);
+    else if(raw[256*id]=='i' || raw[256*id]=='w')tinycc(id);
+    else compile(id);
+    if(err){count=0;say("Compile error\n");return;}
+    target=path(b,1);
+    if(!target || !store(target,0))fail();else say("S15X saved\n");
+    count=0;
+}

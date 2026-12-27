@@ -1,4 +1,4 @@
-// Spindle OS. Four isolated user processes, timer-driven round robin at
+// Tiny kernel. Four isolated user processes, timer-driven round robin at
 // bytecode boundaries, private pages, immutable images, tape-backed files.
 // Input is a shell script, one command per line. No host file access.
 #width 16
@@ -121,7 +121,7 @@ void ps(){
     num(free*16);say(" user words free\n");
 }
 void main(){
-    say("SPINDLE 1.0   4 slots   tape mounted\n");help();
+    say("TINY KERNEL   4 slots   tape mounted\n");help();
     while(1){
         n=0;
         while(1){

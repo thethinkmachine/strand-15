@@ -1,0 +1,221 @@
+// A first-fit allocator. A slot owns a run of 16-word pages.
+word reserve(word n){
+    word i,j,runlen=0;
+    if(!n || n>1024)return 0;
+    n=(n+15)>>4;
+    for(i=0;i<64;i++){
+        if(alloc[i])runlen=0;else runlen++;
+        if(runlen==n){
+            for(j=i+1-n;j<=i;j++)alloc[j]=i+2-n;
+            usedheap+=16*n;return i+2-n;
+        }
+    }
+    return 0;
+}
+void release(word h){
+    word i;
+    if(!h || h>64 || alloc[h-1]!=h){fail();return;}
+    for(i=h-1;i<64 && alloc[i]==h;i++){alloc[i]=0;usedheap-=16;}
+}
+void heapcmd(){
+    word i,n=0,largest=0,h=number(a),v;
+    if(cmd==KEY("malloc") || cmd==KEY("calloc")){
+        v=reserve(h);
+        if(!v){fail();return;}
+        if(cmd==KEY("calloc"))for(i=0;i<h;i++)heapdata[(v-1)*16+i]=0;
+        num(v);newline();return;
+    }
+    if(cmd==KEY("release")){release(h);return;}
+    if(cmd==KEY("poke") || cmd==KEY("peek")){
+        i=number(b);
+        if(!h || h>64 || i>=1024 || h-1+i/16>=64 || alloc[h-1+i/16]!=h){fail();return;}
+        if(cmd==KEY("poke"))heapdata[(h-1)*16+i]=number(tail);
+        else{num(heapdata[(h-1)*16+i]);newline();}
+        return;
+    }
+    for(i=0;i<64;i++){
+        if(!alloc[i])n++;else n=0;
+        if(n>largest)largest=n;
+        put(alloc[i]?'#':'.');if(i%32==31)newline();
+    }
+    say("Heap map / allocated / largest free run\n");
+    num(usedheap);put(32);num(largest*16);newline();
+}
+// Descriptor cursors are session-local. A write commits one final snapshot.
+void streams(){
+    word fd=number(a),id,j,i;
+    if(cmd==KEY("open")){
+        id=path(a,0);
+        if(!readable(id) || tab[id]!=1){fail();return;}
+        for(fd=1;fd<16;fd++)if(!opened[fd]){
+            opened[fd]=id;cursor[fd]=0;num(fd);newline();return;
+        }
+        fail();return;
+    }
+    if(!fd || fd>15 || !opened[fd]){fail();return;}
+    id=opened[fd];
+    if(cmd==KEY("close")){opened[fd]=0;return;}
+    if(!readable(id) || tab[id]!=1){fail();return;}
+    if(cmd==KEY("seek")){cursor[fd]=number(b)&255;return;}
+    if(cmd==KEY("read")){
+        i=number(b);if(!i)i=255;
+        while(i && cursor[fd]<length[id]){
+            j=cursor[fd];put(raw[id*256+j]);cursor[fd]=j+1;i--;
+        }
+    }else{
+        if(!writable(id)){fail();return;}
+        readfile(id);j=cursor[fd];
+        if(j>count){fail();return;}
+        i=b;
+        while(line[i] && j<255)buf[j++]=line[i++];
+        if(line[i]){fail();return;}
+        if(j>count)count=j;
+        if(!store(id,0))fail();else cursor[fd]=j;
+        count=0;
+    }
+}
+// S15X source-level trace interpreter. Native execution uses EMIT and LOAD.
+void traceapp(word id,word budget){
+    word i,s=id*256,d=0,c,v,x=0,r=0;
+    if(!readable(id) || tab[id]!=1 || length[id]<6 || length[id]%3 ||
+       raw[s]!='S' || raw[s+1]!='1' || raw[s+2]!='X'){fail();return;}
+    if(!budget)budget=84;
+    for(i=3;i<length[id] && budget;i+=3){
+        c=raw[s+i];v=raw[s+i+1]+raw[s+i+2]*256;
+        if(!opcheck(c) || (c=='q' && !d) || ((c=='V'||c=='T') && v>=26)){fail();return;}
+        if(c=='I')r=v;if(c=='V')r=memory[v];if(c=='T')memory[v]=r;
+        if(c=='U')x=r;
+        if(c=='q'){d--;r=stack[d];}if(c=='p')stack[d++]=r;
+        if(c=='.')r&=127;
+        if(c=='A')r+=x;if(c=='S')r-=x;if(c=='m')r*=x;if(c=='N')r&=x;
+        if(c=='+')r+=v;if(c=='-')r-=v;if(c=='*')r*=v;
+        if(c=='<')r<<=1;if(c=='>')r>>=1;
+        if(cmd==KEY("debug")){decimal(i/3);out(32);out(c);out(32);decimal(r);out(10);}
+        budget--;if(c=='R')break;
+    }
+    say("ACC / operations\n");num(r);put(32);num(i/3);newline();
+}
+void filesmore(){
+    word i,j,k,n,m,id=path(a,0),destid;
+    if(cmd==KEY("find")){
+        for(i=2;i<64;i++)if(tab[i]){
+            j=a;while(line[j]>32 && j-a<15 && names[i*16+j-a]==line[j])j++;
+            if(line[j]<=32){fullpath(i);newline();}
+        }
+        return;
+    }
+    if(!readable(id)){fail();return;}
+    if(cmd==KEY("realpath")){fullpath(id);newline();return;}
+    if(cmd==KEY("basename")){fname(id);newline();return;}
+    if(cmd==KEY("dirname")){fullpath(par[id]);newline();return;}
+    if(cmd==KEY("file")){
+        if(tab[id]==2)say("Directory\n");
+        else if(length[id]>=3 && raw[256*id]==83 && raw[256*id+1]==49 && raw[256*id+2]==88)say("S15X executable\n");
+        else say("Byte stream\n");
+        return;
+    }
+    if(tab[id]!=1){fail();return;}
+    if(cmd==KEY("diff")){
+        destid=path(b,0);
+        if(!readable(destid) || tab[destid]!=1){fail();return;}
+        for(i=0;i<length[id] || i<length[destid];i++){
+            if(i>=length[id] || i>=length[destid] || raw[id*256+i]!=raw[destid*256+i]){
+                say("First differing byte\n");num(i);newline();return;
+            }
+        }
+        say("Identical\n");return;
+    }
+    i=0;
+    while(i<length[id]){
+        if(cmd==KEY("pack")){
+            j=i+1;
+            while(j<length[id] && raw[id*256+j]==raw[id*256+i])j++;
+            put(j-i);put(raw[id*256+i]);i=j;
+        }else{
+            if(i+1>=length[id] || count+raw[id*256+i]>255){fail();return;}
+            for(j=0;j<raw[id*256+i];j++)put(raw[id*256+i+1]);
+            i+=2;
+        }
+    }
+    if(count>255 || !store(path(b,1),0))fail();
+    count=0;
+}
+void tinyforth(){
+    word i=a,n=0,c,r,d,j;
+    while(line[i]){
+        c=line[i];
+        if(c>='0' && c<='9'){if(n>=120){fail();return;}stack[n++]=number(i);}
+        else if(c=='.' && n){n--;num(stack[n]);put(32);}
+        else if(hash(i)==KEY("dup") && n && n<120){stack[n]=stack[n-1];n++;}
+        else if(hash(i)==KEY("swap") && n>=2){r=stack[n-1];stack[n-1]=stack[n-2];stack[n-2]=r;}
+        else if(n>=2){
+            n--;d=stack[n];r=stack[n-1];
+            if(c=='+')r+=d;else if(c=='-')r-=d;else if(c=='*')r*=d;
+            else if(c=='/' && d)r/=d;else if(c=='%' && d)r%=d;
+            else{fail();return;}
+            stack[n-1]=r;
+        }else{fail();return;}
+        i=skip(i);
+    }
+    if(n)num(stack[n-1]);newline();
+}
+word lisp(word depth){
+    word c,v=0,x=0;
+    while(line[pos]==' ')pos++;
+    if(depth>22 || !line[pos]){err=1;return 0;}
+    if(line[pos]=='('){
+        pos++;c=line[pos];if(!c){err=1;return 0;}pos++;
+        if(c=='*')v=1;
+        while(!err){
+            while(line[pos]==' ')pos++;
+            if(line[pos]==')'){pos++;return v;}
+            x=lisp(depth+1);
+            if(c=='+')v+=x;else if(c=='*')v*=x;else{err=1;return 0;}
+        }
+    }else{
+        if(line[pos]<'0' || line[pos]>'9'){err=1;return 0;}
+        v=number(pos);while(line[pos]>='0' && line[pos]<='9')pos++;
+    }
+    return v;
+}
+void extended(){
+    word i,j,v,x,y,z,id;
+    if(cmd==KEY("compact"))compact();
+    else if(cmd==KEY("malloc") || cmd==KEY("calloc") || cmd==KEY("release") || cmd==KEY("peek") ||
+            cmd==KEY("poke") || cmd==KEY("heap") || cmd==KEY("mem"))heapcmd();
+    else if(cmd==KEY("open") || cmd==KEY("seek") || cmd==KEY("read") || cmd==KEY("close") || cmd==KEY("fwrite"))streams();
+    else if(cmd==KEY("debug") || cmd==KEY("profile"))traceapp(path(a,0),number(b));
+    else if(cmd==KEY("find") || cmd==KEY("realpath") || cmd==KEY("basename") || cmd==KEY("dirname") ||
+            cmd==KEY("file") || cmd==KEY("diff") || cmd==KEY("pack") || cmd==KEY("unpack"))filesmore();
+    else if(cmd==KEY("forth"))tinyforth();
+    else if(cmd==KEY("lisp")){pos=a;v=lisp(0);if(err)fail();else{num(v);newline();}}
+    else if(cmd==KEY("env") || cmd==KEY("set") || cmd==KEY("unset")){
+        if(cmd==KEY("env")){
+            for(i=0;i<26;i++)if(envvars[i]){put(97+i);put('=');num(envvars[i]);newline();}
+        }else{
+            i=line[a]-97;if(i>=26){fail();return;}
+            envvars[i]=cmd==KEY("set")?number(b):0;
+        }
+    }else if(cmd==KEY("seq")){
+        j=number(a);if(j>100){fail();return;}for(i=1;i<=j;i++){num(i);newline();}
+    }else if(cmd==KEY("rand")){
+        seed=seed*25173+13849;x=number(a);num(x?seed%x:seed);newline();
+    }else if(cmd==KEY("sum")){
+        x=0;j=a;while(line[j]){x+=number(j);j=skip(j);}num(x);newline();
+    }else if(cmd==KEY("gcd")){
+        x=number(a);y=number(b);while(y){z=x%y;x=y;y=z;}num(x);newline();
+    }else if(cmd==KEY("sqrt")){
+        x=number(a);i=0;while(i<255 && (i+1)*(i+1)<=x)i++;num(i);newline();
+    }else if(cmd==KEY("fib")){
+        x=0;y=1;j=number(a);if(j>100){fail();return;}
+        for(i=0;i<j;i++){z=x+y;x=y;y=z;}num(x);newline();
+    }else if(cmd==KEY("repeat")){
+        j=number(a);if(j>64){fail();return;}for(i=0;i<j;i++){copyline(b);newline();}
+    }else if(cmd==KEY("banner"))say("S T R A N D   /   U X\n");
+    else if(cmd==KEY("about"))say("Spindle 2 / STRAND-15 / 43 opcodes / 15 tapes\n");
+    else if(cmd==KEY("tapes")){say("TapeFS / reserved bytes including journal overhead\n");num(quota);newline();}
+    else if(cmd==KEY("tty"))say("/dev/console\n");
+    else if(cmd==KEY("sleep")){v=number(a);if(running)schedule(v);}
+    else if(cmd==KEY("who")){say("Console user\n");num(uid);newline();}
+    else morecmd();
+}
