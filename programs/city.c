@@ -1,25 +1,21 @@
 // Grand Tape Auto VI. An open city by the sea, seen from above, for two partners in crime. A parody.
-// Input: 1 left, 2 right, 4 up, 8 down, 16 shoot or rob, 64 get in or out, 128 change places,
-// 256 focus, added together. 0 waits, 32 starts again.
-// It is made for a picture chip, like the consoles of the eighties. docs/arcade.md has the details. Each frame is
-//   1, the pictures, the map and the palette, or 2 and the palette, or 0;
-//   x and y of the view in pixels, and the 4 x 3 blocks in it;
-//   x, y and picture of everything that moves, x and y 64 too high. 0 ends them;
-//   money in tens, stars, health, focus, job, event, x, y, target block, who, together, followers, vehicle,
-//   time of day, x and y of the partner, and of two police cars.
+// It draws on the screen and reads the keyboard of docs/screen.md. The arrows move, Space shoots or robs, E gets in or out,
+// Q changes places, F is focus, and Enter starts again.
+// The first frame has all the pictures, kept as shapes. After that a frame is the view, the 4 x 3 blocks in it, and a place,
+// a shape and a colour for everything that moves. A shape leaves out the colour of what is painted, so a car has the one it is placed in.
 #width 16
 // Blocks of the map
 const SAND = 1; const SWAMP = 2; const PARK = 3; const SHOP = 8; const GARAGE = 9; const BANK = 10; const HOSPITAL = 11; const BRIDGE = 12;
-// Pictures of what moves. 32 more is a mirror image, and 64 more is upside down. The colour is 128 times its number.
+// Pictures of what moves
 const COP = 2; const SHIP = 4; const WALK = 6; const ADA = 8; const GATOR = 10; const HELI = 11; const BANG = 13; const LYING = 14;
 const STAR = 15; const PIN = 17; const LETTERS = 18; const NONE = 999;
-const ICE = 4864; const RED = 5376; const BLUE = 6400; const PAINT = 6912; const TEAL = 7936; const PINK = 8064; const WHITE = 8320; const TAN = 8448;
+const ICE = 38; const RED = 42; const BLUE = 50; const PAINT = 54; const TEAL = 62; const PINK = 63; const WHITE = 65; const TAN = 66;
 // The ones used most come first, because the RAM head has to walk between them.
-word n, e, a, b, cx, cy, gx, gy, k, q, t, d, state, face, kind, offx, offy, X, Y, tick, no, cell, type, stars, ride, slow, seen, down, seed, i, p;
+word n, e, a, b, cx, cy, gx, gy, k, q, t, d, state, face, kind, ink, flip, offx, offy, X, Y, tick, no, cell, type, stars, ride, slow, seen, down, seed, i, p;
 word near[12];                            // the blocks in view
 word on[11], ex[11], ey[11], to[11], hue[11], free[11];   // 0 parked, 1-3 traffic, 4-5 police, 6-7 people or alligators, 8 a boat, 9 the partner, 10 a bang
 word px, py, vx, vy, dir, coat, key, held, tap, heat, quiet, event, grab, hits, wait, both;   // place and speed in eighths, speeds 128 too high
-word hp, focus, money, fans, job, who, robbing, closed, target, drop, camx, camy, fade, sent, corner, wet, go;
+word hp, focus, money, fans, job, who, robbing, closed, target, drop, camx, camy, fade, sent, corner, wet, go, act, focusing, was, said;
 word goals[] = {134, 0, 37, 101, 98, 156, 93, 21, 21};
 // 0 sea, 1 beach, 2 swamp, 3 park, 4-7 houses, 8 shop, 9 garage, 10 bank, 11 hospital, 12 bridge, 13 a hotel
 word map[] = {
@@ -163,6 +159,58 @@ word pictures[] = {
 
 // Far jumps along the program tape cost the most, so everything that happens in each frame is in main, and
 // what is rare is in functions before it, the rarest first.
+// The page under the picture. Letters go in pieces, each with its length in front. n is the number: an argument would be far away in RAM.
+void digit() {
+    d = '0'; while (n >= q) { n -= q; d++; }
+    if (d > '0') i = 1;
+    if (i) { out(15); out(1); out(d); }
+}
+void number() {
+    i = 0;
+    if (n > 99) { q = 10000; digit(); q = 1000; digit(); q = 100; digit(); }
+    q = 10; digit();
+    out(15); out(1); out('0' + n);
+}
+void status() {
+    out(15); out(1); out(12);
+    if (job == 0) { out(15); out(41); say("Get into the red car: press E next to it."); }
+    else if (job == 1) { out(15); out(32); say("Pick up your partner at the pin."); }
+    else if (job == 2) { out(15); out(83); say("Rob a 24H shop, like the one at the pin. Stop there, get out with E and hold Space."); }
+    else if (job == 3) { out(15); out(57); say("Lose the police. Respray your car at the garage, or hide."); }
+    else if (job == 4) { out(15); out(69); say("Wade into the swamp and take the airboat with E. Mind the alligators."); }
+    else if (job == 5) { out(15); out(45); say("Take the boat round to the beach in the east."); }
+    else if (job == 6) { out(15); out(27); say("Rob the bank on the island."); }
+    else if (job == 7) { out(15); out(34); say("Get to the VI hotel with no stars."); }
+    else if (job == 8) { out(15); out(64); say("The story is over, but the city never halts. Deliver to the pin."); }
+    if (was == 1) { out(15); out(10); say("\nJob done!"); }
+    else if (was == 2) { out(15); out(32); say("\nYou took it. The owner saw you."); }
+    else if (was == 3) { out(15); out(8); say("\nCrunch!"); }
+    else if (was == 4) { out(15); out(23); say("\nThe police rammed you."); }
+    else if (was == 5) { out(15); out(20); say("\nShots fired at you."); }
+    else if (was == 6) { out(15); out(22); say("\nAn alligator bit you."); }
+    else if (was == 7) { out(15); out(28); say("\nHey! That was a pedestrian."); }
+    else if (was == 8) { out(15); out(6); say("\nBang!"); }
+    else if (was == 9) { out(15); out(48); say("\nHALTED. Off to the hospital, which is not free."); }
+    else if (was == 10) { out(15); out(51); say("\nREJECTED. The police kept a quarter of your money."); }
+    else if (was == 11) { out(15); out(14); say("\nYou split up."); }
+    else if (was == 12) { out(15); out(21); say("\nGive me the money..."); }
+    else if (was == 13) { out(15); out(24); say("\nYou robbed it! Now run."); }
+    else if (was == 14) { out(15); out(41); say("\nA new colour. Nobody is looking for you."); }
+    else if (was == 15) { out(15); out(42); say("\nThat was the big one. Tape City is yours."); }
+    else if (was == 16) { out(15); out(17); say("\nDelivered! +$250"); }
+    else if (was == 17) { out(15); out(16); say("\nTogether again."); }
+    out(15); out(2); say("\n$"); n = money; number(); if (money) { out(15); out(1); out('0'); }
+    out(15); out(8); say("  Stars "); n = stars; number(); out(15); out(9); say("  Health "); n = hp; number(); out(15); out(8); say("  Focus "); n = focus; number();
+    if (who) { out(15); out(4); say("\nAda"); if (both) { out(15); out(7); say(" and Al"); } }
+    else { out(15); out(3); say("\nAl"); if (both) { out(15); out(8); say(" and Ada"); } }
+    out(15); out(2); say("  "); n = fans; number(); out(15); out(10); say(" followers");
+    // Which way to the pin, in blocks
+    a = (target & 15) - (X >> 5); b = (target >> 4) - (Y >> 5);
+    if (a || b) { out(15); out(5); say("  Pin"); }
+    if (a & 0x8000) { out(15); out(1); out(' '); n = -a; number(); out(15); out(5); say(" west"); } else if (a) { out(15); out(1); out(' '); n = a; number(); out(15); out(5); say(" east"); }
+    if (b & 0x8000) { out(15); out(1); out(' '); n = -b; number(); out(15); out(6); say(" north"); } else if (b) { out(15); out(1); out(' '); n = b; number(); out(15); out(6); say(" south"); }
+}
+
 void random() { seed = seed*25173 + 13849; q = seed >> 7; }
 
 void crime(word much, word what) { heat += much; if (heat > 55) heat = 55; event = what; quiet = 0; fans += much; }
@@ -185,7 +233,7 @@ void enter() {
     if (e < 6) {
         if (t < PARK || t == BRIDGE) return;
         k = 2; a += 2; b += 2; if (q & 8) { a += 6; b += 6; k = 0; }
-        hue[e] = PAINT + ((q & 0x70) << 3); free[e] = 0;
+        hue[e] = PAINT + (q >> 4 & 7); free[e] = 0;
         if (e == 5 && stars > 4) state = 2;
     } else if (e == 8) {
         if (t && t != SWAMP) return;
@@ -193,7 +241,7 @@ void enter() {
     } else {
         if (t == 0 || t == BRIDGE) return;
         if (t == SWAMP) state = 2;
-        a += 11; b += 11; hue[e] = PAINT + ((q & 0x70) << 3);
+        a += 11; b += 11; hue[e] = PAINT + (q >> 4 & 7);
     }
     if (a - X + 45 < 91 && b - Y + 35 < 71) if (e != 8 || job != 4) return;
     on[e] = state; ex[e] = a; ey[e] = b; to[e] = k;
@@ -208,7 +256,7 @@ void shine() {
             if (fade & 1) n = (n & 0xf800) + ((n >> 1) & 0x03ef) + ((n >> 2) & 0x01e7);
             else if (fade & 2) n = (n >> 1) & 0x7bef;
         } else if (i == GROUND) if (fade & 3) n = 0xfe8e;
-        out(n);
+        out(3); out(i + 1); out(((n >> 11)*527 + 23) >> 6); out(((n >> 5 & 63)*259 + 33) >> 6); out(((n & 31)*527 + 23) >> 6);
     }
 }
 
@@ -250,7 +298,7 @@ void begin() {
     for (e = 0; e < 11; e++) on[e] = 0;
     a = 201; b = 267; place(); dir = 1; ride = 0; hp = 20; focus = 60; money = 0; fans = 12;
     heat = 0; quiet = 0; stars = 0; who = 0; both = 0; job = 0; event = 0; robbing = 0; closed = 0; grab = 0;
-    down = 0; wait = 0; drop = 0; tick = 0; held = 0; target = 134; hits = 0; fade = 0; slow = 0;
+    down = 0; wait = 0; drop = 0; tick = 0; held = 0; focusing = 0; was = 0; said = 1; target = 134; hits = 0; fade = 0; slow = 0;
     on[0] = 1; ex[0] = 216; ey[0] = 264; to[0] = 1; hue[0] = PAINT;
     on[9] = 1; ex[9] = 299; ey[9] = 235; 
 }
@@ -265,7 +313,7 @@ void rob() {
     money += a; crime(b, 13);
     if (job == 2 && t == SHOP || job == 6 && t == BANK) { job++; target = goals[job]; }
 }
-void respray() { heat = 0; ride = 1; random(); coat = PAINT + ((q & 7) << 7); event = 14; if (money > 10) money -= 10; }
+void respray() { heat = 0; ride = 1; random(); coat = PAINT + (q & 7); event = 14; if (money > 10) money -= 10; }
 
 // The city is theirs. Deliveries go on for ever.
 void deliver() {
@@ -299,12 +347,28 @@ void blocks() {
 void ripple() { for (n = 0; n < 12; n++) { if (near[n] == 0) near[n] = 15; else if (near[n] == 15) near[n] = 0; } }
 // HALTED or REJECTED, in big letters
 void sign() {
-    a = 104; p = halted; k = LETTERS + RED; if (hp) { a = 88; p = rejected; k = LETTERS + ICE; }
-    for (; *p != NONE; p++) { out(a); out(118); out(k + *p); a += 16; }
+    a = 104; p = halted; k = RED; if (hp) { a = 88; p = rejected; k = ICE; }
+    out(2); out(k);
+    for (; *p != NONE; p++) { out(12); out(16 + LETTERS + *p); out(a); out(118); out(0); a += 16; }
 }
 void send() {
-    if (sent) out(2);
-    else { out(1); p = pictures; for (n = DRAWN; n; n--) { out(*p); p++; } p = map; for (n = 256; n; n--) { out(*p); p++; } sent = 1; }
+    if (!sent) {
+        // Each picture is a list of boxes: the place and the size in 6 bits each, and the colour in what is left
+        sent = 1; out(1); out(160); out(120); out(16); out(1); out(50);
+        p = pictures; n = *p; p++;
+        for (k = 0; k < n; k++) {
+            q = k < 16 ? 64 : 16;
+            out(10); out(k); out(q); out(q); q = NONE;
+            for (i = *p++; i; i--) {
+                a = *p; p++; b = *p; p++;
+                d = (a >> 12) + ((b >> 12) << 4);
+                if (d == 127) d = 0;
+                if (d != q) { out(2); out(d); q = d; }
+                out(6); out(a & 63); out(a >> 6 & 63); out((b & 63) + 1); out((b >> 6 & 63) + 1);
+            }
+            out(11);
+        }
+    }
     fade = tick >> 9; shine();
 }
 
@@ -418,16 +482,21 @@ void main() {
     seed = 7; cell = NONE; corner = NONE; key = 32; sent = 0;
     while (1) {
         // The one who is played
-        event = 0; tap = key & ~held; held = key; slow = 0;
+        // A letter comes alone, and the arrows go on as they were.
+        event = 0; slow = 0; act = 0;
+        if (key > 32) { act = key; key = held; }
+        tap = key & ~held; held = key;
         if (key & 32) begin();
         else {
             tick++;
             if (on[10]) on[10]--;
             if (down) lie();
             else {
-                if (key & 256 && focus) { focus--; slow = tick & 3; } else if (focus < 60) if (!(tick & 3)) focus++;
+                if (act == 'f') focusing = !focusing;
+                if (focusing && focus) { focus--; slow = tick & 3; if (!focus) focusing = 0; } else if (focus < 60) if (!(tick & 3)) focus++;
                 if (wait) wait--;
-                if (tap & 208) { if (tap & 64) door(); else if (tap & 128) { if (!wait) swap(); } else if (ride || closed || t != SHOP && t != BANK) shoot(); }
+                if (act == 'e') door(); else if (act == 'q') { if (!wait) swap(); }
+                if (tap & 16) if (ride || closed || t != SHOP && t != BANK) shoot();
 
                 // How fast? In eighths of a pixel, and a vehicle takes a while. t is still the block from the last frame.
                 k = 12; if (ride) { k = 30; if (ride == COP) k = 33; } else if (t == 0 || t == SWAMP) k = 6;
@@ -501,10 +570,15 @@ void main() {
         n = ((camy >> 6) << 4) + (camx >> 6);
         if (n != corner) blocks();
         if (wet) if (!(tick & 7)) ripple();
-        if (tick & 511) out(0); else send();
-        out(camx); out(camy);
-        out(near[0]); out(near[1]); out(near[2]); out(near[3]); out(near[4]); out(near[5]);
-        out(near[6]); out(near[7]); out(near[8]); out(near[9]); out(near[10]); out(near[11]);
+        if (!(tick & 511)) send();
+        out(13); out(camx & 63); out(camy & 63);
+        out(12); out(near[0]); out(0); out(0); out(0);        out(12); out(near[1]); out(64); out(0); out(0);
+        out(12); out(near[2]); out(128); out(0); out(0);        out(12); out(near[3]); out(192); out(0); out(0);
+        out(12); out(near[4]); out(0); out(64); out(0);        out(12); out(near[5]); out(64); out(64); out(0);
+        out(12); out(near[6]); out(128); out(64); out(0);        out(12); out(near[7]); out(192); out(64); out(0);
+        out(12); out(near[8]); out(0); out(128); out(0);        out(12); out(near[9]); out(64); out(128); out(0);
+        out(12); out(near[10]); out(128); out(128); out(0);        out(12); out(near[11]); out(192); out(128); out(0);
+        out(13); out(72); out(72);
 
         // Everyone else takes a turn, and those in view go into the frame
         seen = 0;
@@ -544,20 +618,20 @@ void main() {
                     }
                     a = cx + cx - offx; b = cy + cy - offy;
                     if (a - 48 < 192) if (b - 48 < 152) if (state) {
-                        kind = face & 1;
-                        if (face == 2) kind = 64; else if (face == 3) kind += 32;
+                        kind = face & 1; flip = 0; ink = hue[e];
+                        if (face == 2) flip = 2; else if (face == 3) flip = 1;
                         if (e > 3) {
                             if (e < 6) {
-                                kind += COP + BLUE; if (stars) { if (tick & 2) kind += RED - BLUE; } else kind += WHITE - BLUE;
-                                if (state == 2) kind = HELI + (tick & 1);
+                                kind += COP; ink = BLUE; if (stars) { if (tick & 2) ink = RED; } else ink = WHITE;
+                                if (state == 2) { kind = HELI + (tick & 1); flip = 0; }
                             }
-                            else if (e < 8) { kind = WALK + ((tick >> 1) & 1) + hue[e]; if (state == 2) kind = GATOR; if (face == 3) kind += 32; }
-                            else if (e == 8) kind += SHIP + hue[e];
-                            else if (e == 9) { kind = ADA + PINK; if (who) kind = WALK + TEAL; }
-                            else kind = BANG;
+                            else if (e < 8) { kind = WALK + ((tick >> 1) & 1); if (state == 2) kind = GATOR; if (face != 3) flip = 0; }
+                            else if (e == 8) kind += SHIP;
+                            else if (e == 9) { kind = ADA; ink = PINK; if (who) { kind = WALK; ink = TEAL; } flip = 0; }
+                            else { kind = BANG; flip = 0; }
                         }
-                        else { kind += hue[e]; if (!e) kind += state & 6; }
-                        out(a); out(b); out(kind);
+                        else if (!e) kind += state & 6;
+                        out(2); out(ink); out(12); out(16 + kind); out(a); out(b); out(flip);
                     }
                 }
             }
@@ -567,27 +641,27 @@ void main() {
 
         // The one who is played, the pin over the target, and the six stars
         a = (px >> 2) - offx; b = (py >> 2) - offy;
-        out(a); out(b);
-        if (down) { if (ride) kind = BANG; else { kind = LYING + TEAL; if (who) kind = LYING + PINK; } }
-        else if (ride) { kind = dir & 1; if (dir == 2) kind = 64; else if (dir == 3) kind += 32; kind += coat + (ride & 6); }
+        flip = 0; ink = TEAL; if (who) ink = PINK;
+        if (down) { kind = LYING; if (ride) kind = BANG; }
+        else if (ride) { kind = (dir & 1) + (ride & 6); ink = coat; if (dir == 2) flip = 2; else if (dir == 3) flip = 1; }
         else {
-            kind = WALK + TEAL; if (who) kind = ADA + PINK;
+            kind = WALK; if (who) kind = ADA;
             if (vx != 128 || vy != 128) kind += (tick >> 1) & 1;
-            if (dir == 3) kind += 32;
+            if (dir == 3) flip = 1;
         }
-        out(kind);
+        out(2); out(ink); out(12); out(16 + kind); out(a); out(b); out(flip);
         a = ((target & 15) << 6) + 40 - offx; b = ((target >> 4) << 6) + 36 - offy;
-        if (a - 48 < 192 && b - 48 < 152) { if (tick & 4) b += 2; out(a); out(b); out(PIN); }
+        if (a - 48 < 192 && b - 48 < 152) { if (tick & 4) b += 2; out(12); out(16 + PIN); out(a); out(b); out(0); }
         n = 220 - 72;
-        if (!quiet || tick & 2) { for (i = stars; i; i--) { out(n); out(74); out(STAR); n += 13; } }
+        if (!quiet || tick & 2) { for (i = stars; i; i--) { out(12); out(16 + STAR); out(n); out(74); out(0); n += 13; } }
         else n += stars*13;
-        for (i = 6 - stars; i; i--) { out(n); out(74); out(STAR + 1); n += 13; }
+        for (i = 6 - stars; i; i--) { out(12); out(17 + STAR); out(n); out(74); out(0); n += 13; }
         if (down) sign();
+        // What happened stays on the page for a while
+        if (event && event != was) { was = event; said = 30; status(); }
+        else if (said) { said--; if (!said) { was = 0; status(); } }
+        else if (!(tick & 15)) status();
         out(0);
-        out(money); out(stars); out(hp); out(focus); out(job); out(event); out(X); out(Y); out(target); out(who); out(both);
-        out(fans); out(ride); out(fade & 3); out(ex[9]); out(ey[9]);
-        if (on[4]) { out(ex[4]); out(ey[4]); } else { out(0); out(0); }
-        if (on[5]) { out(ex[5]); out(ey[5]); } else { out(0); out(0); }
         key = in();
         if (key == EOF) return;
     }

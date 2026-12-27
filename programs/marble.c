@@ -1,17 +1,35 @@
 // Marble Drop. Roll along tiles that float over nothing, and jump the gaps.
-// Input: 1 left, 2 right, 4 or 16 jump, added together. 0 rolls on, 32 starts again.
-// Each frame is 40 x 30 RGB565 pixels, row by row.
-// After them: score, best, marbles, level, event, over. Events: 1 a golden tile, 2 a fall.
+// It draws on the screen and reads the keyboard of docs/screen.md. Left and right steer, up or Space jumps, and Enter starts again.
+// The picture is 40 x 30: the night, a box for each tile on each line, and the marble with its shadow.
 #width 16
 const VOID = 0x1887; const NIGHT = 0x10a8;
 // The ones used most come first, because the RAM head has to walk between them.
-word n, c, x, end, e, p, wide, first, ball, from, to, side, r, id, last;
-word shown[8];                // the colours of lanes 1 to 5, and what is beside them
+word n, c, x, end, e, p, wide, first, side, r, id, last;
+word shown[6];                // the colours of lanes 1 to 5
 word tiles, gold, odd, before, lane;
-word top, shade, high, rise, px, pos, speed, fall, safe, y;
+word top, high, rise, px, pos, speed, fall, safe, tell, zeros, j, m;
 word score, best, marbles, level, event, over, key, seed, path, solid, gap, k, q;
 word row[16], rich[16];       // the tiles ahead, by row: a bit for each lane, 1 to 5
 word far[] = {0, 75, 50, 38, 30, 25, 21, 19, 17, 15, 14, 12, 12, 11, 10, 9, 9, 8, 8, 8, 7, 7, 7};    // how far away each line of the picture is, in eighths of a tile
+
+const BLUE = 0x3b9a; const PALE = 0x6d7f; const GOLD = 0xfe87; const EDGE = 0x2211; const SHADE = 0x2124; const STAR = 0xc67f;
+const WHITE = 0xffff; const LIGHT = 0xffd4; const BODY = 0xfdc3; const DARK = 0xc3a1;
+
+// A colour is named by its own RGB565 value. The screen wants its parts from 0 to 255.
+void mix(word c) { out(3); out(c); out(((c >> 11)*527 + 23) >> 6); out(((c >> 5 & 63)*259 + 33) >> 6); out(((c & 31)*527 + 23) >> 6); }
+
+// Letters go in pieces, each with its length in front. n is the number: an argument would be far away in RAM.
+void digit() {
+    m = '0'; while (n >= j) { n -= j; m++; }
+    if (m > '0') zeros = 1;
+    if (zeros) { out(15); out(1); out(m); }
+}
+void number() {
+    zeros = 0;
+    if (n > 99) { j = 10000; digit(); j = 1000; digit(); j = 100; digit(); }
+    j = 10; digit();
+    out(15); out(1); out('0' + n);
+}
 
 void random() { seed = seed*25173 + 13849; q = seed >> 7; }
 
@@ -44,43 +62,34 @@ void paint() {
     for (lane = 1; lane < 6; lane++) {
         tiles = tiles >> 1; gold = gold >> 1; before = before >> 1;
         if (tiles & 1) {
-            c = 0x3b9a; if ((lane ^ odd) & 1) c = 0x6d7f;
-            if (gold & 1) c = 0xfe87;
-        } else { c = VOID; if (before & 1) c = 0x2211; }
+            c = BLUE; if ((lane ^ odd) & 1) c = PALE;
+            if (gold & 1) c = GOLD;
+        } else { c = VOID; if (before & 1) c = EDGE; }
         shown[lane] = c;
     }
     tiles = row[id & 15]; gold = rich[id & 15];
 }
 
-// The marble, or its shadow, comes in this run
-void marble() {
-    for (n = from - x; n; n--) out(c);
-    if (ball == 2) { out(0x2124); out(0x2124); out(0x2124); out(0x2124); }
-    else if (to == 21) { out(0xffd4); out(0xfdc3); }
-    else { out(0xffff); out(0xffd4); out(0xfdc3); out(0xc3a1); }
-    x = to; ball = 0;
-    if (end < to) end = to;
+void status() {
+    out(15); out(7); out(12); say("Score "); n = score; number();
+    out(15); out(7); say("  Best "); n = best; number();
+    out(15); out(10); say("  Marbles "); n = marbles; number();
+    out(15); out(8); say("  Level "); n = level; number();
+    if (event == 1) { out(15); out(9); say("\nGold! +5"); }
+    if (event == 2 && !over) { out(15); out(15); say("\nOver the edge!"); }
+    if (over) { out(15); out(36); say("\nGame over. Enter starts a new game."); }
+    tell = 0;
 }
+// A pace of 0 waits for a key, so the game rests when the last marble is gone
+void pace() { out(16); out(1); out(over && fall > 8 ? 0 : 50); }
 
 void draw() {
-    // The marble is 4 wide. Its shadow stays on the tiles.
-    top = 21 - (high >> 2);
-    if (fall) top = 22 + fall;
-    for (y = 0; y < 8; y++) {
-        if (y >= top && y < top + 4) {
-            for (n = 19; n; n--) out(NIGHT);
-            out(0xffd4); out(0xfdc3);
-            for (n = 19; n; n--) out(NIGHT);
-        } else {
-            for (n = 5; n; n--) { out(NIGHT); out(NIGHT); out(NIGHT); out(NIGHT); }
-            if (y == 2) out(0xffff); else out(NIGHT);
-            for (n = 4; n; n--) { out(NIGHT); out(NIGHT); out(NIGHT); out(NIGHT); }
-            if (y == 5) out(0xc67f); else out(NIGHT);
-            out(NIGHT); out(NIGHT);
-        }
-    }
+    out(2); out(NIGHT); out(6); out(0); out(0); out(40); out(8);
+    out(2); out(WHITE); out(5); out(20); out(2);
+    out(2); out(STAR); out(5); out(37); out(5);
+    out(2); out(VOID); out(6); out(0); out(8); out(40); out(22);
     // first: where lane 1 begins, in 32nds of a pixel and 64 pixels too high. wide: the width of a lane.
-    first = 84*32; wide = 0; last = 99; tiles = 0; side = 0; shown[0] = VOID; shown[6] = VOID;
+    first = 84*32; wide = 0; last = 99; tiles = 0; side = 0;
     for (r = 1; r < 23; r++) {
         first += 16 - px; wide += 16;
         id = (pos + far[r]) >> 3;
@@ -94,40 +103,31 @@ void draw() {
             odd = id & 1;
             paint();
         }
-        ball = 0; n = r + 7 - top;
-        if (n < 4) {
-            ball = 1; from = 18; to = 22;
-            if (n == 0 || n == 3) { from = 19; to = 21; }
-        } else if (r == 18 && high) if (tiles >> (px >> 4) & 1) { ball = 2; from = 18; to = 22; }
-        x = 0; e = first; p = shown;
-        while (x < 40) {
-            if (p == shown + 6) end = 40;
-            else {
-                end = 0; if (e > 2048) end = (e >> 5) - 64;
-                if (end > 40) end = 40;
-                e += wide;
-            }
-            if (end > x) {
-                c = *p;
-                if (ball) if (end > from) marble();
-                n = end - x; x = end;
-                for (; n > 3; n -= 4) { out(c); out(c); out(c); out(c); }
-                for (; n; n--) out(c);
-            }
-            p++;
+        e = first; x = 0; if (e > 2048) x = (e >> 5) - 64;
+        for (p = shown + 1; p < shown + 6; p++) {
+            e += wide;
+            end = 0; if (e > 2048) end = (e >> 5) - 64;
+            c = *p;
+            if (c != VOID) if (end > x) { out(2); out(c); out(6); out(x); out(r + 7); out(end - x); out(1); }
+            x = end;
         }
     }
-    out(score); out(best); out(marbles); out(level); out(event); out(over);
+    // The marble is 4 wide. Its shadow stays on the tiles.
+    top = 21 - (high >> 2);
+    if (fall) top = 22 + fall;
+    if (high) if (25 - top > 3) if (row[(pos + far[18]) >> 3 & 15] >> (px >> 4) & 1) { out(2); out(SHADE); out(6); out(18); out(25); out(4); out(1); }
+    out(12); out(1); out(18); out(top); out(0);
 }
 
 void start() {
     score = 0; marbles = 3; level = 1; speed = 2; over = 0; event = 0; pos = 0; px = 56;
     high = 0; rise = 0; fall = 0; safe = 0; path = 3; solid = 0; gap = 0;
     for (k = 0; k < 16; k++) { row[k] = 62; rich[k] = 0; }
+    tell = 1; pace();
 }
 
 void roll() {
-    event = 0;
+    if (event) { event = 0; tell = 1; }
     if (fall) {
         fall++;
         if (fall < 9) return;
@@ -146,16 +146,16 @@ void roll() {
     k = pos >> 3;
     pos += speed;
     if (pos >> 3 != k) {
-        lay(); score++;
+        lay(); score++; tell = 1;
         if (score % 50 == 0) { level++; if (speed < 4) speed++; }
     }
     if (!high) {
         safe = 0;
         k = ((pos + 9) >> 3) & 15; n = 1 << (px >> 4);
         if (row[k] & n) {
-            if (rich[k] & n) { rich[k] = 0; score += 5; event = 1; }
+            if (rich[k] & n) { rich[k] = 0; score += 5; event = 1; tell = 1; }
         } else {
-            fall = 1; event = 2; marbles--;
+            fall = 1; event = 2; marbles--; tell = 1;
             if (!marbles) over = 1;
         }
     }
@@ -163,14 +163,24 @@ void roll() {
 }
 
 void main() {
+    out(1); out(40); out(30);
+    mix(VOID); mix(NIGHT); mix(BLUE); mix(PALE); mix(GOLD); mix(EDGE); mix(SHADE); mix(STAR); mix(WHITE); mix(LIGHT); mix(BODY); mix(DARK);
+    out(10); out(1); out(4); out(4);
+    out(2); out(LIGHT); out(6); out(1); out(0); out(1); out(4);
+    out(2); out(BODY); out(6); out(2); out(0); out(1); out(4);
+    out(2); out(WHITE); out(6); out(0); out(1); out(1); out(2);
+    out(2); out(DARK); out(6); out(3); out(1); out(1); out(2);
+    out(11);
     seed = 11;
     start();
     while (1) {
         draw();
+        if (tell) status();
+        out(0);
         key = in();
         if (key == EOF) return;
-        if (key & 32) start();
+        if (key == 32) start();
         else if (!over) roll();
-        else if (fall && fall < 9) fall++;
+        else if (fall < 9) { fall++; if (fall == 9) pace(); }
     }
 }

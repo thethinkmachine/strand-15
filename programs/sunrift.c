@@ -2,6 +2,7 @@
 // python -m cpu run programs/sunrift.c --text --text-input "mfww"
 // w/s forward/back, a/d strafe, q/e turn, r/f tilt, i/k fly,
 // m mine, p place, 1-4 material. Find all three sunstones.
+// With the input 36, a seed and a scale from 1 to 4, it draws on the screen of docs/screen.md.
 #width 20
 const SIGN = 524288;
 const NONE = 65535;
@@ -65,6 +66,34 @@ void island() {
     land[13 + 11*16 + 256*4] = 5;
 }
 
+// Text goes in pieces, each with its length in front
+void text(word length) { out(15); out(length); }
+void number(word n) { if (n > 9) { text(1); out('1'); n -= 10; } text(1); out('0' + n); }
+void name(word block) {
+    if (block == 0) { text(3); say("air"); }
+    if (block == 1) { text(5); say("shale"); }
+    if (block == 2) { text(4); say("moss"); }
+    if (block == 3) { text(5); say("cedar"); }
+    if (block == 4) { text(5); say("coral"); }
+    if (block == 5) { text(10); say("a sunstone"); }
+}
+void status() {
+    text(14); out(12); say("Sunstones "); out('0' + found); say("/3");
+    text(9); say("  Facing ");
+    if (yaw < 2 || yaw == 7) { text(1); out('N'); }
+    if (yaw > 2 && yaw < 6) { text(1); out('S'); }
+    if (yaw && yaw < 4) { text(1); out('E'); }
+    if (yaw > 4) { text(1); out('W'); }
+    text(5); say("  At "); number(px); text(1); out(','); number(py); text(1); out(','); number(pz);
+    text(9); say("\nHolding "); name(held); text(1); out(10);
+    if (action == 0) { text(7); say("Aim at "); name(target); }
+    if (action == 1) { text(5); say("Mined"); }
+    if (action == 2) { text(7); say("Placed "); name(held); }
+    if (action == 3) { text(18); say("No space or target"); }
+    if (action == 4) { text(7); say("Blocked"); }
+    if (found == 3) { text(21); say("\nAll sunstones found!"); }
+}
+
 // Traverse exact voxel boundaries. From a cell centre the next distances
 // along each axis are odd half-units. Compare ratios by cross multiplication.
 // A stationary axis is always skipped. Equal crossings prefer X then Y then Z.
@@ -75,6 +104,8 @@ void draw() {
         v = (halfH-row)*aspect;
         forward = focal*cp - v*sp;
         dz = (focal*sp + v*cp)*8;
+        // A block of pixels for each line, so that a slow machine shows the first picture as it grows
+        if (video == 2) { out(14); out(2*halfW + 6); out(0); out(row); out(2*halfW + 1); out(1); out(0); }
         for (col = 0; col <= 2*halfW; col++) {
             u = (col-halfW)*8;
             dx = forward*sn + u*cs;
@@ -109,7 +140,6 @@ void draw() {
                 before = cell ? last : NONE;
             }
             if (video == 2) {
-                // The display only expands RGB565 to screen pixels.
                 if (!cell) {
                     if (dz >= SIGN) colour = 0x64f5;
                     else if (dz > focal*20) colour = 0x751d;
@@ -133,7 +163,8 @@ void draw() {
         }
         if (!video) out(10);
     }
-    if (video) {
+    if (video == 2) { status(); out(0); }
+    else if (video) {
         out(px); out(py); out(pz); out(yaw); out(pitch);
         out(held); out(found); out(target); out(action);
     } else {
@@ -183,7 +214,7 @@ void main() {
     px = 8; py = 2; pz = 4; pitch = 5; held = 1;
     halfW = 24; halfH = 9; focal = 23; aspect = 2;
     key = in();
-    // '$', seed, scale. The arcade uses one colour word per ray.
+    // '$', seed, scale
     if (key == '$') {
         video = 2; aspect = 1; seed = in();
         key = in();
@@ -192,6 +223,7 @@ void main() {
         if (key == 3) { halfW = 52; halfH = 30; focal = 48; }
         if (key == 4) { halfW = 104; halfH = 60; focal = 96; }
         key = 0;
+        out(1); out(2*halfW + 1); out(2*halfH + 1);
     }
     if (key == '@' || key == '#') {
         video = 1; halfW = 104; halfH = 60; focal = 96; aspect = 1;

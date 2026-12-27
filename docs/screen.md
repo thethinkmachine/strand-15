@@ -11,7 +11,7 @@ In this page a *reader* is whatever shows the picture: a website, AutomataStudio
 1. **The picture depends only on what is on the tape.** The time, the computer and the app make no difference. The same tape is the same picture, so a run can be stepped back, repeated and tested.
 2. **Commands 0 to 13 have a fixed number of numbers after them.**
 3. **Every command from 14 on is followed by a count, and then by that many numbers.** A reader that does not know the command skips them.
-4. **A command never changes its meaning.** Something new gets a new number. Numbers from 1000 on are never given out: use them for anything of your own.
+4. **A command never changes its meaning.** Something new gets a new number. Numbers from 1000 on are never given out: use them for anything of your own. Nor are 32 to 126, [which are letters](#a-tape-that-is-not-for-a-screen).
 5. **There is one keyboard**, the same for every program.
 
 ## A first picture
@@ -28,9 +28,9 @@ void main() {
 }
 ```
 
-`out(6)` writes `110;` on the output tape. The whole picture is a row of such numbers.
+`out(6)` writes `0000000000000110;` on the output tape, which is `110;` with zeros in front. The whole picture is a row of such numbers.
 
-`programs/snake.c` is a whole game made this way, and `programs/rogue.c` is one made of text.
+All the games in `programs` are made this way. `snake.c` draws only what has changed, `tunnel.c` paints boxes from far to near, `city.c` moves a view over shapes, and `rogue.c` is made of text.
 
 ## Numbers on the tape
 
@@ -223,7 +223,13 @@ show tape 10 as "Screen", a drawing
 keys to tape 9 at "Input and Output/read", up as "100;", down as "1000;", left as "1;", right as "10;", space as "10000;", enter as "100000;", nothing as "0;", 0 as "110000;", 1 as "110001;", 2 as "110010;", 3 as "110011;", 4 as "110100;", 5 as "110101;", 6 as "110110;", 7 as "110111;", 8 as "111000;", 9 as "111001;", a as "1100001;", b as "1100010;", c as "1100011;", d as "1100100;", e as "1100101;", f as "1100110;", g as "1100111;", h as "1101000;", i as "1101001;", j as "1101010;", k as "1101011;", l as "1101100;", m as "1101101;", n as "1101110;", o as "1101111;", p as "1110000;", q as "1110001;", r as "1110010;", s as "1110011;", t as "1110100;", u as "1110101;", v as "1110110;", w as "1110111;", x as "1111000;", y as "1111001;", z as "1111010;"
 ```
 
-They are the same for every program. A program that prints something else, such as bare numbers, still runs, and its output is on the tape. It only makes no sense as a picture.
+They are the same for every program.
+
+## A tape that is not for a screen
+
+Many programs print letters and nothing else, `72;73;` for HI. They stay as they are. No command has a number from 32 to 126, so **a tape whose first number is one of those is not for a screen, but plain text**, and a reader shows all of it as letters: 10 is a new line, and 12 starts an empty page. The lab programs and the small operating system `os.c` are like that.
+
+A program that prints bare numbers, such as a list of primes, cannot be told from a drawing. It runs, and its output is on the tape, but it makes no sense as a picture.
 
 ## Left for later
 

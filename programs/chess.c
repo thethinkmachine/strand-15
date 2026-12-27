@@ -1,4 +1,5 @@
-// Pocket chess. 0x88 squares. Lower case coordinates, ? for a CPU move.
+// Pocket chess. 0x88 squares. Type a move such as e2e4 and Enter, or only Enter for a CPU move.
+// It writes a page of text and reads the keyboard of docs/screen.md.
 // The high bit of each piece denotes black. All trials restore the board.
 #width 16
 word board[128], moved[128], king[9], side, ep, half, ply, c, from, to, promotion;
@@ -104,22 +105,28 @@ word choose(word search){
     return best;
 }
 void square(word p){out('a'+(p&7));out('1'+(p>>4));}
+// Text goes in pieces, each with its length in front
+void text(word length){out(15);out(length);}
+// The next key. A letter shows on the page, and Space and Enter end a move.
+void ask(){c=in();if(c>32 && c!=EOF){text(1);out(c);out(0);}}
 // Read a coordinate such as e4. 128 means it was mistyped.
 word coordinate(){
     word p=c-'a';
     if(p>7)return 128;
-    c=in();if(c<'1'||c>'8')return 128;
-    p+=(c-'1')*16;c=in();return p;
+    ask();if(c<'1'||c>'8')return 128;
+    p+=(c-'1')*16;ask();return p;
 }
 void draw(){
     word i,j;
+    text(171);out(12);
     for(i=8;i;i--){
         out('0'+i);out(' ');
         for(j=0;j<8;j++){out(names[board[(i-1)*16+j]]);out(' ');}
         out(10);
     }
     say("  a b c d e f g h\n");
-    if(ply){say("Last move ");square(from);square(to);out(10);}
+    if(ply){text(15);say("Last move ");square(from);square(to);out(10);}
+    else{text(46);say("A move is like e2e4. Enter plays one for you.\n");}
 }
 void main(){
     word i,check;
@@ -130,37 +137,40 @@ void main(){
     ep=128;king[0]=4;king[8]=116;promotion=5;
     c=0;
     while(1){
-        if(ply)out(12);
         draw();
         check=attacked(king[side],8-side);
         if(!choose(0)){
-            if(check){if(side)say("Checkmate. White wins!\n");else say("Checkmate. Black wins!\n");}
-            else say("Stalemate\n");
-            return;
+            if(check){text(23);if(side)say("Checkmate. White wins!\n");else say("Checkmate. Black wins!\n");}
+            else{text(10);say("Stalemate\n");}
+            out(0);return;
         }
-        if(half>=100){say("Draw by fifty moves\n");return;}
-        if(check)say("Check! ");
+        if(half>=100){text(20);say("Draw by fifty moves\n");out(0);return;}
+        if(check){text(7);say("Check! ");}
+        text(14);
         if(side)say("Black to move\n");else say("White to move\n");
         while(1){
-            while(c<=32)c=in();
+            out(0);
+            while(c<32)ask();
             if(c==EOF)return;
             promotion=5;
-            if(c=='?'){
-                choose(1);from=bestA;to=bestB;c=in();
+            if(c==32){
+                choose(1);from=bestA;to=bestB;c=0;
             }else{
                 from=coordinate();to=128;
                 if(from<128)to=coordinate();
                 if(to==128){
-                    while(c>32 && c!=EOF)c=in();
-                    say("Enter a move like e2e4\n");continue;
+                    while(c>32 && c!=EOF)ask();
+                    if(c<33)c=0;
+                    text(24);say("\nEnter a move like e2e4\n");continue;
                 }
                 if((board[from]&7)==1 && (to<8||to>=112)){
                     if(c=='n')promotion=2;else if(c=='b')promotion=3;else if(c=='r')promotion=4;
-                    if(c=='q'||promotion!=5)c=in();
+                    if(c=='q'||promotion!=5)ask();
                 }
+                if(c<33)c=0;
             }
             if(play(from,to,1))break;
-            say("Illegal move\n");
+            text(14);say("\nIllegal move\n");
         }
     }
 }
