@@ -1,84 +1,41 @@
-// The lab. Each program reads keys, numbers or text and prints text. docs/lab.md describes them.
+// The lab. Each program reads keys, numbers or text, and prints text or draws on the screen of docs/screen.md.
+// docs/lab.md describes them.
 (() => {
 "use strict";
 const $ = id => document.getElementById("lab-"+id);
 const ids = Object.keys(LAB), channel = new MessageChannel();
-const canvas = $("picture"), ctx = canvas.getContext("2d");
+const canvas = $("picture");
 const keyNames = {
   mandel:{w:"↑",a:"←",s:"↓",d:"→",z:"Zoom in",x:"Zoom out"},
-  sand:{a:"←",d:"→",1:"Sand",2:"Water",3:"Stone",0:"Off",".":"Tick"},
-  life:{0:"Step",6:"Ten steps",1:"Clear",2:"Scatter",3:"Glider",4:"Pulsar",5:"Spaceship"},
+  sand:{"\n":["Pour","Stop"],a:"←",d:"→",1:"Sand",2:"Water",3:"Stone",0:"Off",".":"Tick"},
+  life:{"\n":["Play","Stop"],0:"Step",6:"Ten steps",1:"Clear",2:"Scatter",3:"Glider",4:"Pulsar",5:"Spaceship"},
   tmdebug:{1:"Step",2:"Run 500",4:"Undo",5:"Flip",6:"Inspect"}
 };
-// programs that can go on by themselves: the button, the key it sends and how often
-const flows = {sand:["Pour",".",150], life:["Play","0",60]};
 const prompts = {kernel:"Try ps or run 40", tapefs:"Try L or Rb",
   eliza:"Write a sentence",tmdebug:"3 2 sets a breakpoint in state 2"};
-let id, item, cpu, tm=false, version=0, paused=false, pending=[], started=0, elapsed=0;
-let frames=[], output="", replay, auto, alternate=false, stage="", offset=0, turn=0;
-const visual = ["mandel","sand","life","ecosystem","rlmaze"];
-const grid = {sand:[32,12],ecosystem:[20,12],life:[32,24],rlmaze:[10,7],mandel:[64,32]};
-const colors = {
-  sand:{"#":"#887897",".":"#f7b618","~":"#4888f9","v":"#ff9db8"},
-  ecosystem:{"#":"#443559",".":"#43a876","h":"#fff3d2","F":"#ff633e"},
-  rlmaze:{"#":"#673954","S":"#fff","G":"#82ffc2"}
-};
-const art = {
-  h:["0010100","0010100","0011110","1111101","0111110","0100100"],
-  F:["1000100","1111100","1111101","0111111","0111110","0100100"]
-};
+let id, item, word, cpu, tm=false, version=0, paused=false, pending=[], started=0, elapsed=0;
+let screen, frames=[], output="", replay, timer, alternate=false, stage="", offset=0, turn=0, down=false;
+const held=new Set();                                   // the arrows and Space that are down
 function renderFrame(index) {
-  const frame=frames[index]??"";
+  const frame=frames[index];
   $("position").value=index;
   $("frame").textContent=(index+1)+" of "+frames.length;
   $("caption").textContent="";
-  canvas.hidden=!visual.includes(id);
+  const picture=frame?.picture;
+  canvas.hidden=!picture;
   $("terminal").hidden=!canvas.hidden;
-  if(canvas.hidden){
-    $("terminal").textContent=frame||"Running…";
-    $("terminal").scrollTop=id==="loom"?0:$("terminal").scrollHeight;
+  if(picture){
+    Screen.paint(canvas,picture);
+    canvas.style.cursor=screen.pointer?"crosshair":"";canvas.style.touchAction=screen.pointer?"none":"";
+    describe(frame.text.trim().replaceAll("\n"," · "));
     return;
   }
-  const [w,h]=grid[id], unit={mandel:12,life:20}[id]??40;
-  canvas.width=w*unit;canvas.height=h*unit*(id==="mandel"?2:1);
-  ctx.fillStyle="#131826";ctx.fillRect(0,0,canvas.width,canvas.height);
-  if(!frame)return;
-  if(id==="life"){ // numbers: a colour for each cell, the generation and how many are alive
-    for(let i=0;i<w*h;i++){
-      ctx.fillStyle=Output.colour(frame[i],65535);
-      ctx.fillRect(i%w*unit,Math.floor(i/w)*unit,unit-2,unit-2);
-    }
-    describe("Generation "+frame[w*h]+" · "+frame[w*h+1]+" alive");
-    return;
-  }
-  const lines=frame.split("\n");
-  if(id==="mandel")ctx.scale(1,2); // Each row spans two complex-plane steps.
-  ctx.textAlign="center";ctx.textBaseline="middle";
-  ctx.font="bold 29px monospace";
-  const ramp="  ..::--==++**oo00OO##%%@@";
-  const start=id==="rlmaze"?1:0;
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const line=lines[start+y]||"";
-    const ch=line[x]||" ", px=x*unit,py=y*unit;
-    if(id==="mandel"){
-      const k=ramp.indexOf(ch);
-      ctx.fillStyle=ch==="@"?"#160c26":ch===" "?"#1c2662":"hsl("+(218+k*10)%360+" 86% "+(43+k)+"%)";
-      ctx.fillRect(px,py,unit,unit);
-    }else{
-      ctx.fillStyle=colors[id][ch]||"#f7b618";
-      if(id==="ecosystem"&&art[ch]){
-        art[ch].forEach((row,j)=>[...row].forEach((v,i)=>{if(v==="1")ctx.fillRect(px+3+i*5,py+4+j*5,5,5)}));
-      }else if(ch==="#" || (id==="sand"&&".~".includes(ch)))ctx.fillRect(px,py,38,38);
-      else if(ch==="."&&id==="ecosystem")ctx.fillRect(px+10,py+12,19,19);
-      else if(ch!==".")ctx.fillText(ch,px+20,py+21);
-    }
-  }
-  const note = id==="rlmaze"?[lines[0],...lines.slice(8)]:lines.slice(h);
-  describe(note.filter(Boolean).join(" · "));
+  $("terminal").textContent=frame||"Running…";
+  $("terminal").scrollTop=id==="loom"?0:$("terminal").scrollHeight;
 }
 function describe(text){
   $("caption").textContent=text;
-  canvas.setAttribute("aria-label",item.title+" · "+text);
+  canvas.setAttribute("aria-label",[item.title,text].filter(Boolean).join(" · "));
 }
 function stopReplay(){clearInterval(replay);replay=null;$("replay").textContent="Replay"}
 function movie(){
@@ -87,9 +44,15 @@ function movie(){
   replay=setInterval(()=>{
     renderFrame(++n);
     if(n>=frames.length-1)stopReplay();
-  },id==="ecosystem"?350:170);
+  },frames.at(-1).pace||170);
 }
-function stopAuto(){clearInterval(auto);auto=null;if($("flow"))$("flow").textContent=flows[id][0]}
+// A program with a pace goes on by itself: it hears that nothing is pressed
+function wait(){
+  clearTimeout(timer);
+  const on=item.live&&screen.pace>0&&cpu?.status==="waiting", flow=$("flow");
+  if(flow)flow.textContent=keyNames[id]["\n"][+on];
+  if(on)timer=setTimeout(()=>{if(paused||replay)wait();else send([[...held].reduce((a,b)=>a|b,0)])},screen.pace);
+}
 function parse(text){
   if(item.kind==="numbers"){
     if(!text.trim())return [];
@@ -98,7 +61,7 @@ function parse(text){
       return Number(v)&65535;
     });
   }
-  return [...text].map(c=>c.codePointAt(0));
+  return [...text].map(item.live?Screen.typed:c=>c.codePointAt(0));
 }
 function updateSource(){
   const show=$("show").value;
@@ -109,21 +72,20 @@ function snapshot(){
   const end=tm?cpu.head[TAPE.OUTPUT]:cpu.output.length;
   const text=tm?cpu.read(TAPE.OUTPUT,offset,end):cpu.output.slice(offset);
   offset=end;
-  if(id==="life"){
-    const words=text.slice(0,-1).split(";").map(v=>parseInt(v,2)), size=grid.life[0]*grid.life[1]+2;
-    for(let i=0;i<words.length;i+=size)frames.push(words.slice(i,i+size));
-    frames.splice(0,frames.length-500); // It can play for hours
-    output=frames.at(-1).join(" ");
+  screen.add(text);
+  if(screen.meant){ // shots that the reader took on the way
+    output=[...text.matchAll(/([01]+);/g)].slice(-5000).map(m=>parseInt(m[1],2)).join(" ");
     if(!tm){cpu.output="";offset=0}
   }else{
     output+=text.replace(/([01]+);/g,(_,v)=>String.fromCharCode(parseInt(v,2)));
+    if(output.includes("\b"))output=Output.rubbed(output);
     frames=output.split("\f");
   }
   $("timeline").hidden=frames.length<2;
   $("position").max=frames.length-1;
   renderFrame(frames.length-1);
   if($("show").value==="output")updateSource();
-  if((id==="ecosystem"||id==="rlmaze")&&frames.length>1)movie();
+  if(!item.live&&screen.pace&&frames.length>1)movie();
   if(stage==="self"){
     if(output!==item.assembly)throw Error("Compiler output differs from the bootstrap.");
     $("notice").textContent="It compiled itself. All "+comma(output.trimEnd().split("\n").length)+" lines match the compiler that is running.";
@@ -136,13 +98,15 @@ function status(){
   const time=elapsed<100?elapsed.toFixed(1)+" ms":(elapsed/1000).toFixed(2)+" s";
   $("stats").textContent=!cpu?"":(paused?"Paused after ":active?"Running: ":waiting?"Waiting for you after ":"Finished after ")+
     (tm?comma(cpu.steps)+" moves":comma(cpu.instructions)+" instructions")+(active&&!paused?"":" in "+time);
+  $("word").disabled=!word;
   $("pause").disabled=!active;
   $("pause").textContent=paused?"Resume":"Pause";
   $("execute").disabled=stage!=="compile"||cpu?.status!=="halted"||output.includes("ERROR ");
 }
 function fail(error){
-  version++;pending=[];stopAuto();stopReplay();
+  version++;pending=[];clearTimeout(timer);stopReplay();
   $("notice").textContent=error.message;
+  $("word").disabled=!word;
   $("pause").disabled=true;
   $("execute").disabled=true;
 }
@@ -165,29 +129,33 @@ channel.port1.onmessage=e=>{
     }
     if(!["waiting","halted"].includes(cpu.status))throw Error("Stopped: "+cpu.status);
     pending=[];
-    snapshot();status();
+    snapshot();status();wait();
   }catch(error){fail(error)}
 };
 function run(action="sample"){
-  stopAuto();stopReplay();version++;pending=[];paused=false;elapsed=offset=turn=0;
-  const compiled=output;output="";cpu=null;
+  clearTimeout(timer);held.clear();stopReplay();version++;pending=[];paused=down=false;elapsed=offset=turn=0;
+  const compiled=output;output=word="";cpu=null;
   stage=id!=="loom"?"sample":action==="sample"?"compile":action;
   $("notice").textContent=tm?"Full transition simulation. Long programs can take minutes or longer.":"";
   $("timeline").hidden=true;
   frames=[];renderFrame(0);
+  screen=new Screen();
+  screen.onshow=shot=>{frames.push(shot);if(frames.length>500)frames.shift()}; // It can play for hours
   try{
     let text=action==="self"?item.source:$("sample").value;
     if(item.live&&item.kind==="text"&&prompts[id]&&text&&!text.endsWith("\n"))text+="\n";
-    const word=assemble(action==="execute"?compiled:item.assembly).word(action==="execute"?[]:parse(text));
+    word=assemble(action==="execute"?compiled:item.assembly).word(action==="execute"?[]:parse(text));
     cpu=tm?new Machine(word,item.live):new FastCPU(word,item.live);
     status();schedule();
   }catch(error){fail(error)}
 }
 function send(values){
-  if(cpu?.status!=="waiting"||pending.length)return;
-  stopReplay();pending=values;turn=cpu.instructions;status();schedule();
+  const busy=cpu?.status==="ready"||pending.length;
+  if(!busy&&cpu?.status!=="waiting"||pending.length>12&&values[0]!==Screen.POINTER)return;
+  if(values[0]||values.length>1)stopReplay();
+  pending.push(...values);
+  if(!busy&&!paused){turn=cpu.instructions;status();schedule()}
 }
-function move(k){send(item.kind==="numbers"?[Number(k)]:[k.charCodeAt(0)])}
 function select(name){
   id=name;
   item=LAB[id];alternate=false;tm=false;
@@ -203,51 +171,31 @@ function select(name){
   $("line").hidden=!prompts[id];$("command").placeholder=prompts[id]||"";$("command").value="";
   $("compiler").hidden=id!=="loom";$("keys").replaceChildren();
   for(const k of item.keys){
-    const button=document.createElement("button");
-    button.className="button plain";button.textContent=keyNames[id][k];
-    button.onclick=()=>move(k);$("keys").append(button);
+    const button=document.createElement("button"), name=keyNames[id][k];
+    button.className=k==="\n"?"button":"button plain";button.textContent=k==="\n"?name[0]:name;
+    if(k==="\n")button.id="lab-flow";
+    button.onclick=()=>send([Screen.typed(k)]);$("keys").append(button);
   }
-  if(flows[id]){
-    const [label,key,wait]=flows[id], b=document.createElement("button");
-    b.className="button";b.textContent=label;b.id="lab-flow";
-    b.onclick=()=>{
-      if(auto){stopAuto();return;}
-      b.textContent="Stop";auto=setInterval(()=>move(key),wait);
-    };
-    $("keys").prepend(b);
-  }
-  canvas.style.cursor=id==="life"?"crosshair":"";
-  canvas.style.touchAction=id==="life"?"none":"";
   updateSource();run();
 }
-// Draw on the Life board. Each cell the pointer enters is toggled once.
-let stroke=null;
-function touch(e){
-  const [w,h]=grid.life, r=canvas.getBoundingClientRect();
-  const x=Math.floor((e.clientX-r.left)*w/r.width), y=Math.floor((e.clientY-r.top)*h/r.height);
-  // A fast pointer skips cells, so fill in the line from where it was.
-  const [fromX,fromY]=stroke.at??[x,y], steps=Math.max(Math.abs(x-fromX),Math.abs(y-fromY),1), cells=[];
-  stroke.at=[x,y];
-  for(let i=0;i<=steps;i++){
-    const u=Math.round(fromX+(x-fromX)*i/steps), v=Math.round(fromY+(y-fromY)*i/steps), cell=16+w*v+u;
-    if(u<0||u>=w||v<0||v>=h||stroke.cells.has(cell))continue;
-    stroke.cells.add(cell);cells.push(cell);
-  }
-  if(pending.length||cpu?.status==="ready")pending.push(...cells);
-  else if(cells.length)send(cells);
+// A mouse, for a program that wants to hear of one
+function touch(e,pressed){
+  const r=canvas.getBoundingClientRect(), at=(v,size)=>Math.max(0,Math.min(size-1,Math.floor(v*size)));
+  send([Screen.POINTER,at((e.clientX-r.left)/r.width,canvas.width),at((e.clientY-r.top)/r.height,canvas.height),+pressed]);
 }
 canvas.onpointerdown=e=>{
-  if(id!=="life"||e.button||paused)return;
-  stroke={cells:new Set()};canvas.setPointerCapture(e.pointerId);touch(e);
+  if(!item.live||!screen.pointer||!screen.sized||e.button||paused)return;
+  down=true;canvas.setPointerCapture(e.pointerId);touch(e,true);
 };
-canvas.onpointermove=e=>{if(stroke)touch(e)};
-canvas.onpointerup=canvas.onpointercancel=()=>{stroke=null};
+canvas.onpointermove=e=>{if(down&&!pending.length)touch(e,true)};
+canvas.onpointerup=canvas.onpointercancel=e=>{if(down){down=false;touch(e,false)}};
 $("line").onsubmit=e=>{
   e.preventDefault();
   if(cpu?.status!=="waiting"||pending.length)return;
   try{const data=parse($("command").value+"\n");if(data.length)send(data);$("command").value=""}catch(error){$("notice").textContent=error.message}
 };
 $("run").onclick=()=>run();
+$("word").onclick=()=>downloadWord(id,word);
 $("pause").onclick=()=>{paused=!paused;version++;status();if(!paused)schedule()};
 $("position").oninput=()=>{stopReplay();renderFrame(+$("position").value)};
 $("replay").onclick=movie;
@@ -259,9 +207,16 @@ $("show").onchange=updateSource;
 // Keys only work inside the lab, so that they still scroll the rest of the page.
 $("cabinet").addEventListener("keydown",e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||["INPUT","SELECT","TEXTAREA"].includes(e.target.tagName))return;
-  const k=({ArrowUp:"w",ArrowDown:"s",ArrowLeft:"a",ArrowRight:"d"})[e.key]||e.key.toLowerCase();
-  if(k.length===1&&item.keys.includes(k)){e.preventDefault();move(k)}
+  const k=Screen.key(e.key);
+  if(!k||!item.live||!item.keys||(k===16||k===32)&&e.target.tagName==="BUTTON")return;
+  if(k<33&&!canvas.hidden||k>32&&item.keys.includes(e.key.toLowerCase())){
+    e.preventDefault();
+    if(k<32)held.add(k);
+    if(!(e.repeat&&screen.pace)&&pending.length<3)send([k]);
+  }
 });
+document.addEventListener("keyup",e=>held.delete(Screen.key(e.key)));
+window.addEventListener("blur",()=>held.clear());
 function open(name){
   history.replaceState(null,"","#"+name);
   select(name);
@@ -293,7 +248,7 @@ function route(){
 select(ids[0]);
 new IntersectionObserver(entries=>{
   if(entries.at(-1).isIntersecting)return;
-  stopAuto();
+  if(screen?.pace&&item.live&&keyNames[id]?.["\n"])send([32]);
   if(replay)stopReplay();
 },{rootMargin:"300px"}).observe(document.getElementById("lab"));
 window.addEventListener("hashchange",route);

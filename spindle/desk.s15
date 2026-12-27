@@ -1,9 +1,7 @@
-// Weave. Rectangle packets repeat a pixel, mask packets carry 24 literal
-// bitmap pixels. The device knows no fonts, widgets, coordinates or titles.
-void rect(word x,word y,word w,word h,word ink){
-    out(32768+ink);out(y*256+x);out(h*256+w);
-}
-void at(word x,word y,word ink){out(33024+ink);out(y*256+x);}
+// Weave. Everything is drawn with the commands of docs/screen.md. Letters, labels, the
+// background, the pointer and every window are shapes, made once and then placed. Colour
+// 1 is ink 0. Shapes 33 to 126 are letters, 128 the background, 129 the pointer, 130 on
+// the windows, 500 to 624 the canvas of Paint, and build.py numbers the labels from 200.
 void digits(word v){if(v>=10)digits(v/10);glyph(48+v%10);}
 void icon(word id,word x,word y){
     rect(x+1,y+2,15,12,0);rect(x,y,15,12,1);rect(x+1,y+1,13,10,id==1?3:id==2?0:id==3?6:4);
@@ -20,6 +18,7 @@ void icon(word id,word x,word y){
 }
 void background(){
     word i;
+    out(10);out(128);out(160);out(120);
     rect(0,0,160,120,8);
     rect(0,29,160,21,9);rect(0,50,160,20,10);rect(0,70,160,43,11);
     rect(116,22,22,26,2);rect(112,25,30,20,2);rect(109,29,36,12,2);
@@ -37,6 +36,13 @@ void background(){
     rect(0,109,160,11,0);
     at(4,112,2);LABEL("MENU");
     at(32,112,1);LABEL("CALC  TASKS  GAME  INFO");
+    out(11);
+    out(10);out(129);out(6);out(8);
+    rect(0,0,1,8,0);
+    out(5);out(1);out(1);out(5);out(2);out(2);out(5);out(3);out(3);out(5);out(4);out(4);out(5);out(5);out(5);
+    rect(3,6,3,1,0);rect(1,7,1,1,0);
+    rect(1,2,1,5,15);rect(2,3,1,4,15);rect(3,4,1,2,15);rect(4,5,1,1,15);
+    out(11);
 }
 void title(word id){
     if(id==1){LABEL("FILES");}
@@ -89,17 +95,25 @@ void notesview(){
         if(x==21 || notes[i]==10){x=0;y++;at(wx,wy+10+y*8,0);}
     }
     if(y<6)rect(wx+x*5,wy+10+y*8,1,6,4);
+    nx=y<6?x:0;ny=y*8;
+}
+// Ten squares of the canvas in a row are a shape, so that a dot does not draw them all again
+void patch(word k){
+    word i,v;
+    out(10);out(500+k);out(20);out(2);
+    k*=10;
+    for(i=0;i<20;i+=2){v=pixels[k++];if(v)rect(i,0,2,2,v-1);}
+    out(11);
 }
 void paintview(){
-    word i;
+    word i,j,k=500;
     for(i=0;i<8;i++)rect(wx+i*9,wy,8,6,i);
     at(wx+80,wy,4);LABEL("SAVE");
     rect(wx,wy+8,104,48,1);
-    for(i=0;i<slider;i++)if(pixels[i])rect(wx+(i%50)*2,wy+8+(i/50)*2,2,2,pixels[i]-1);
+    for(j=22;j<72;j+=2)for(i=4;i<104;i+=20)PLACE(k++,i,j);
 }
 void panel(word id){
     word i,j,k;
-    wx=px[id]+4;wy=py[id]+14;
     if(id>=16){otherpanel(id);return;}
     if(id==8){
         rect(wx+2,wy+1,28,27,0);
@@ -191,7 +205,7 @@ void panel(word id){
     if(id==13){
         at(wx,wy,0);LABEL("TITLE BAR COLOUR");
         for(i=0;i<8;i++)rect(wx+i*13,wy+14,11,11,i);
-        at(wx,wy+37,0);LABEL("ESC CLOSES A WINDOW");
+        at(wx,wy+37,0);LABEL("X CLOSES A WINDOW");
     }
     if(id==15){
         j=0;
@@ -206,24 +220,32 @@ word days(word m){
     if(m==2)return 28+(year%4==0 && (year%100!=0 || year%400==0));
     return m==4 || m==6 || m==9 || m==11?30:31;
 }
+// A window is drawn into a shape of its own, as if it were at 0, 0
 void window(word id){
-    word x=px[id],y=py[id];
-    rect(x+2,y+3,116,75,0);rect(x,y,116,75,0);
-    rect(x+1,y+1,114,73,1);
-    rect(x+2,y+2,112,9,shade);
-    at(x+5,y+4,shade==0?1:0);title(id);
-    at(x+97,y+4,shade==0?1:0);LABEL("- X");
+    stale=0;
+    out(10);out(130+id);out(118);out(78);
+    rect(2,3,116,75,0);rect(0,0,116,75,0);
+    rect(1,1,114,73,1);
+    rect(2,2,112,9,shade);
+    at(5,4,shade==0?1:0);title(id);
+    at(97,4,shade==0?1:0);LABEL("- X");
     panel(id);
+    out(11);
 }
 void redraw(){
-    background();
+    low=0;
     if(active && active!=focus)window(active);
     if(focus)window(focus);
-    out(65523);
+    frame();
 }
 void openapp(word id){
-    if(id==2){gui=0;out(65524);say("STRAND/UX   startx returns to desktop\n");return;}
+    if(id==2){
+        gui=0;dragging=0;
+        out(1);out(160);out(10);rect(0,0,160,10,1);at(3,2,0);LABEL("STRAND/UX   STARTX GOES BACK");
+        text(12);say("STRAND/UX   startx returns to desktop\n");return;
+    }
     if(!id || id>27)return;
+    typing=0;
     if(id==3 || id==4 || id==12 || id>=14)appinit(id);
     if(id==9)menupage=0;
     if(id==1)folderpage=0;
@@ -231,14 +253,19 @@ void openapp(word id){
     if(!py[id]){px[id]=36;py[id]=18;}
     redraw();
 }
+void begin(){
+    gui=1;shade=2;pen=4;
+    if(!drawn){letters();background();drawn=1;live=1;mx=80;my=100;arrow=host?0:1;}
+    out(1);out(160);out(120);out(17);out(1);out(1);text(12);
+}
 void desktop(){
-    gui=1;shade=2;pen=4;active=0;
+    begin();active=0;
     if(!focus)focus=8;
     if(!py[focus]){px[focus]=33;py[focus]=25;}
     redraw();
 }
 void calculate(word key){
-    if(key=='C'){calcval=0;operand=0;op=0;digit=0;}
+    if(key=='C' || key=='c'){calcval=0;operand=0;op=0;digit=0;}
     else if(key>=48 && key<=57){
         if(digit)calcval=0;
         calcval=calcval*10+key-48;digit=0;
@@ -284,19 +311,17 @@ void game(word x,word y){
     }
     if(grid[4] && ((grid[0]==grid[4] && grid[4]==grid[8]) || (grid[2]==grid[4] && grid[4]==grid[6])))hit=grid[4];
 }
-void event(word c){
-    word x,y,i,j,k,v,key;
-    if(c==27){closewin();return;}
-    if(c==262){dragging=0;return;}
-    if(c==263){x=in();y=in();if(x>159 || y>119)return;
-        if(dragging && focus){
+// Something was pressed at x, y, or what is pressed was moved there
+void click(word x,word y,word moved){
+    word i,j,v,key;
+    if(moved){
+        if(dragging==1 && focus){
             i=x>dx?x-dx:0;j=y>dy?y-dy:0;
             px[focus]=i>42?42:i;py[focus]=j<11?11:j>31?31:j;
-            redraw();return;
+            frame();return;
         }
         if(focus!=4)return;
-    }else if(c>=32768){
-        x=(c-32768)%160;y=(c-32768)/160;
+    }else{
         if(y>=109){
             if(x<30)openapp(9);else if(x<60)openapp(5);else if(x<95)openapp(6);
             else if(x<125)openapp(7);else openapp(8);
@@ -310,40 +335,15 @@ void event(word c){
         }
         if(y<py[focus]+12){
             if(x>=px[focus]+106){closewin();return;}
-            if(x>=px[focus]+94){i=active;active=focus;focus=i;background();if(focus)window(focus);out(65523);return;}
+            if(x>=px[focus]+94){i=active;active=focus;focus=i;low=1;if(focus)window(focus);frame();return;}
             dragging=1;dx=x-px[focus];dy=y-py[focus];return;
         }
-    }else{
-        if(focus==20){
-            if(c==8 && editorlen)editorlen--;
-            if(c>=32 && c<=126 && editorlen<100)studio[editorlen++]=c;
-            compiled=0;if(c==10)buildcode();
-        }else if(focus==22){
-            if(c==8 && contactlen)contactlen--;
-            if(c>=32 && c<=126 && contactlen<80)card[contactlen++]=c;
-            if(c==10)savecard();
-        }else if(focus==27 && c>=48 && c<=57){
-            if(c-48==seed%10)score++;else score=0;
-            seed=seed*25173+13849;
-        }else if(focus==3){
-            if((c==8 || c==127) && notelen)notelen--;
-            else if(notelen<125 && (c==10 || (c>=32 && c<=126)))notes[notelen++]=c;
-        }else if(focus==5)calculate(c);
-        else if(focus==15){
-            if(c>=48 && c<=57)vars[selected]=vars[selected]*10+c-48;
-            if(c==8)vars[selected]/=10;
-            if(c==10)selected=(selected+1)&7;
-        }else if(c=='t'){openapp(2);return;}
-        else if(c=='m'){openapp(9);return;}
-        else if(c>='1' && c<='9'){openapp(c-48);return;}
-        else return;
-        if(focus)window(focus);out(65523);return;
     }
     if(!focus || x<px[focus]+4 || y<py[focus]+14)return;
     x-=px[focus]+4;y-=py[focus]+14;
     if(x>=106 || y>=58)return;
     if(focus==9){
-        if(y>=51){menupage=1-menupage;window(9);out(65523);return;}
+        if(y>=51){menupage=1-menupage;window(9);frame();return;}
         if(menupage)openapp((x>=52?22:16)+y/9);
         else openapp((x>=52?10:1)+y/9);
         return;
@@ -365,18 +365,20 @@ void event(word c){
             }
         }
     }else if(focus==3 && y<9){
-        if(x<36){saveview(3);at(wx+22,wy,4);glyph(msg?'!':'*');out(65523);msg=0;return;}
+        if(x<36){saveview(3);at(px[3]+26,py[3]+14,4);glyph(msg?'!':'*');out(0);msg=0;return;}
         if(x<70){for(i=0;i<notelen;i++)clipboard[i]=notes[i];clipboard[i]=0;}
         else{for(i=0;clipboard[i] && notelen<125;i++)notes[notelen++]=clipboard[i];}
     }else if(focus==4){
         if(y<8){
             if(x<72)pen=x/9;
-            if(x>=78){saveview(4);at(wx+100,wy,4);glyph(msg?'!':'*');msg=0;}
+            if(x>=78){saveview(4);at(px[4]+104,py[4]+14,4);glyph(msg?'!':'*');msg=0;}
         }else if(x<100){
             i=(y-8)/2*50+x/2;pixels[i]=pen+1;if(i>=slider)slider=i+1;
-            rect(wx+(x&254),wy+(y&254),2,2,pen);
+            rect(px[4]+4+(x&254),py[4]+14+(y&254),2,2,pen);
+            i=i/10+1;if(wet && wet!=i)patch(wet-1);
+            wet=i;
         }
-        out(65523);return;
+        out(0);return;
     }else if(focus==5 && y>=12 && x<104){
         i=(y-12)/11*4+x/26;
         key=i==3?'+':i==7?'-':i==11?'*':i==12?'C':i==13?'0':i==14?'=':i==15?'/':49+i-i/4;
@@ -388,5 +390,23 @@ void event(word c){
         else{if(month==12){month=1;year++;}else month++;}
     }else if(focus==13 && x<104)shade=x/13;
     else if(focus==15 && x<100 && y<44)selected=y/11*2+x/50;
-    window(focus);out(65523);
+    window(focus);frame();
+}
+// A mouse: where it is, and whether it is pressed
+void pointer(word x,word y,word down){
+    if(x>159 || y>119)return;
+    if(down || (held && (x!=mx || y!=my)))click(x,y,held);
+    held=down;if(!down)dragging=0;
+    mx=x;my=y;
+    if(arrow){arrow=0;if(gui)frame();}
+}
+// Space, or Enter, where the arrows have brought the pointer. A title bar is held until
+// the next press, and in Paint the pen stays down.
+void press(){
+    word x,y;
+    if(dragging==2){dragging=0;arrow=1;frame();return;}
+    if(dragging){dragging=0;return;}
+    x=mx-px[4]-4;y=my-py[4]-22;
+    if(focus==4 && x<100 && y<48){arrow=0;frame();dragging=2;}
+    click(mx,my,0);
 }

@@ -114,9 +114,24 @@ def test_a_block_costs_what_it_has():
     assert done["rows"][0][:2] == [RED, ""]
 
 
+@needs_node
+def test_plain_text():
+    """A tape that starts with a letter is all letters, and one that starts with the pen is not."""
+    def look(*tapes):
+        return [(bool(screen["rows"]), screen["text"]) for screen in read(*tapes)]
+
+    hi = tape(72, 73)
+    assert look(hi, hi + tape(10, 6, 0, 0, 5, 5), hi + "*>*", tape(72, 12, 73), "/" + hi) == [
+        (False, "HI"), (False, "HI\n"), (False, "HI"), (False, "I"), (False, "HI")]
+    assert look(tape(72, 8, 8, 73, 10, 8, 74, 8)) == [(False, "I\n")]
+    assert look(tape(15, 3, 8, 65, 8), tape(15, 4, 65, 10, 8, 66)) == [(False, ""), (False, "A\nB")]
+    assert look("*" + hi)[0][0]
+
+
 def test_keys_line():
     """The line for a machine file says what the table of keys says."""
-    keys = dict(re.findall(r'(\w+) as "([01]+);"', GUIDE))
+    found = re.findall(r'(?:(\w+)|"((?:[^"\\]|\\.)+)") as "([01]+);"', GUIDE)
+    keys = {re.sub(r"\\(.)", r"\1", mark) or name: bits for name, mark, bits in found}
     want = {"nothing": 0, "left": 1, "right": 2, "up": 4, "down": 8, "space": 16, "enter": 32}
-    want |= {c: ord(c) for c in "0123456789abcdefghijklmnopqrstuvwxyz"}
+    want |= {chr(n): n for n in range(33, 127) if not 65 <= n <= 90}
     assert {k: int(v, 2) for k, v in keys.items()} == want

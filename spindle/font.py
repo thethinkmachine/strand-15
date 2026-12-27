@@ -1,7 +1,5 @@
 """Four by six bitmap font. Each hexadecimal digit is one scan line."""
 
-import re
-
 CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:./-+!?<>=*_|(),#[]%"
 ROWS = """
 699F99 E9E99E 788887 E9999E F8E88F F8E888 789997 99F999 E4444E 311196
@@ -23,16 +21,47 @@ FONT.update(
 )
 
 
-def art(src):
-    def label(m):
-        code = ""
-        for ch in m[1]:
-            v = FONT[ch]
-            code += f"out({0x9000 + (v >> 16)});out({v & 65535});"
-        return code
+LABELS = 200  # the shape of the first label. The kernel uses those before it.
+# The colours of ink 0 to 15
+PALETTE = """231537 fff2d3 ffbc22 5ee1be ea4058 2981da ffa7b7 ead1b9
+3f3580 8850ab e97987 ffaf62 54397d 64464b 769ba9 ffffff""".split()
 
-    src = re.sub(r'LABEL\("([^"]*)"\)', label, src)
-    src += "\nvoid glyph(word v){if(v>=97 && v<=122)v-=32;\n"
-    for ch, n in FONT.items():
-        src += f"if(v=={ord(ch)}){{out({0x9000 + (n >> 16)});out({n & 65535});return;}}\n"
-    return src + "out(36864);out(0);}\n"
+
+def outs(*values):
+    return "".join(f"out({v});" for v in values)
+
+
+def boxes(mask):
+    """A letter as few boxes, each as wide and then as high as it can be."""
+    left = {(i % 4, i // 4) for i in range(24) if mask >> (23 - i) & 1}
+    while left:
+        x, y = min(left, key=lambda p: (p[1], p[0]))
+        found = []
+        for w in range(1, 5):
+            for h in range(1, 7):
+                area = {(x + i, y + j) for i in range(w) for j in range(h)}
+                if area <= left:
+                    found.append((len(area), w, h, area))
+        _, w, h, area = max(found, key=lambda f: f[0])
+        left -= area
+        yield x, y, w, h
+
+
+def shapes(labels):
+    """The kernel's letters(): the colours, and a shape for every letter and every label."""
+    code = ""
+    for i, c in enumerate(PALETTE):
+        code += outs(3, i + 1, int(c[:2], 16), int(c[2:4], 16), int(c[4:], 16))
+    for ch, mask in FONT.items():
+        if mask:
+            code += outs(10, ord(ch), 4, 6)
+            for x, y, w, h in boxes(mask):
+                code += outs(5, x, y) if w == h == 1 else outs(6, x, y, w, h)
+            code += outs(11)
+    for text, which in labels.items():
+        code += outs(10, which, 5 * len(text), 6)
+        for i, ch in enumerate(text):
+            if ch != " ":
+                code += outs(12, ord(ch), 5 * i, 0, 0)
+        code += outs(11)
+    return "void letters(){\n" + code + "\n}\n"

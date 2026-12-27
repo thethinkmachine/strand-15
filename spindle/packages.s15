@@ -136,12 +136,12 @@ void morecmd(){
     }else if(cmd==KEY("binary")){
         v=number(a);for(i=16;i>0;i--){put(48+(v>>15));v<<=1;}newline();
     }else if(cmd==KEY("plot") || cmd==KEY("chess") || cmd==KEY("paint") || cmd==KEY("studio")){
-        gui=1;shade=2;pen=4;openapp(cmd==KEY("plot")?19:cmd==KEY("chess")?16:cmd==KEY("paint")?4:20);
-    }else if(cmd==KEY("vm")){out(65528);}
+        begin();openapp(cmd==KEY("plot")?19:cmd==KEY("chess")?16:cmd==KEY("paint")?4:20);
+    }else if(cmd==KEY("vm")){if(host)DEVICE(1006);else say("There is no second machine here\n");}
     else if(cmd==KEY("yes")){for(j=0;j<10;j++){put(121);newline();}}
     else if(cmd==KEY("clearenv")){for(i=0;i<26;i++)envvars[i]=0;}
     else if(cmd==KEY("exitcode")){num(last);newline();}
-    else if(cmd==KEY("sync")){out(65520);say("Tape flushed\n");}
+    else if(cmd==KEY("sync")){DEVICE(1000);say("Tape flushed\n");}
     else if(cmd==KEY("true"))return;
     else if(cmd==KEY("false"))err=1;
     else{
@@ -176,7 +176,7 @@ void brain(word id){
         jump[n]=p;tmpchar[n]=c;
         if(c=='+' || c=='-' || c==',')p+=4;
         else if(c=='>' || c=='<')p+=6;
-        else if(c=='.')p+=2;
+        else if(c=='.')p+=6;
         else if(c=='['){bracket[d++]=n;p+=3;}
         else if(c==']'){
             if(!d){fail();return;}
@@ -199,6 +199,7 @@ void brain(word id){
             if(c=='>')emitop('A');else emitop('S');
             emitw(1);emitop('N');emitw(255);emitop('A');emitw(cells);emitop('U');emitop('0');
         }else if(c=='.'){
+            emitop('I');emitw(15);emitop('.');emitop('0');emitop('I');emitw(1);emitop('.');emitop('0');
             emitop('I');emitop('*');emitop('.');emitop('0');
         }else if(c==','){
             emitop('I');emitw(0);emitop('?');emitop('0');emitop('N');emitw(255);emitop('T');emitop('*');
@@ -206,5 +207,5 @@ void brain(word id){
             emitop('I');emitop('*');emitop('C');emitw(0);emitop('B');emitw(jump[pair[i]+1]);
         }else{emitop('P');emitw(jump[pair[i]]);}
     }
-    emitop('R');emitop('0');run();out(10);
+    emitop('R');emitop('0');run();text(10);
 }

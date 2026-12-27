@@ -155,6 +155,7 @@ function render() {
   const text = result?.[view], listing = $("listing"), origins = view === "assembly" ? result?.origins : null;
   listing.classList.toggle("wrap", view === "word");
   $("copy").disabled = !text;
+  $("word").disabled = !result;
   $("run").disabled = !result;
   $("edit").hidden = !text || view === "word" || result.kind === (view === "source" ? "c" : "assembly") && view === "assembly";
   $("note").textContent = !result ? "" : view === "source"
@@ -465,6 +466,7 @@ $("copy").onclick = async () => {
   try { await navigator.clipboard.writeText(result[view]); $("copy").textContent = "Copied"; } catch { $("copy").textContent = "Select it"; }
   setTimeout(() => $("copy").textContent = "Copy", 1500);
 };
+$("word").onclick = () => downloadWord("program", result.word);
 $("edit").onclick = () => {
   const area = Output.sizeIn($("source").value);        // only a comment, so it has to be put back
   const note = area ? `${view === "source" ? "//" : ";"} picture ${area[0]} x ${area[1]}${area[2] ? " + " + area[2] : ""}\n` : "";

@@ -90,7 +90,7 @@ void traceapp(word id,word budget){
         if(c=='A')r+=x;if(c=='S')r-=x;if(c=='m')r*=x;if(c=='N')r&=x;
         if(c=='+')r+=v;if(c=='-')r-=v;if(c=='*')r*=v;
         if(c=='<')r<<=1;if(c=='>')r>>=1;
-        if(cmd==KEY("debug")){decimal(i/3);out(32);out(c);out(32);decimal(r);out(10);}
+        if(cmd==KEY("debug")){decimal(i/3);text(32);text(c);text(32);decimal(r);text(10);}
         budget--;if(c=='R')break;
     }
     say("ACC / operations\n");num(r);put(32);num(i/3);newline();

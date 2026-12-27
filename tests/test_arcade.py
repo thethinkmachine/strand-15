@@ -206,7 +206,8 @@ def test_fast_cpu():
     rng = random.Random(15)
     words = [random_word(rng) for _ in range(1500)]
     words.extend(assemble(f".width {width}\nLDA #-1\nMUL #-1\nSHL\nOUT").word() for width in [26, 27, 64, 256])
-    words.append(load(str(ROOT / "programs/os.c")).word(map(ord, (ROOT / "programs/os-example.txt").read_text())))
+    typed = [{" ": 16, "\n": 32}.get(c, ord(c)) for c in (ROOT / "programs/os-example.txt").read_text()]
+    words.append(load(str(ROOT / "programs/os.c")).word(typed))
     script = (ROOT / "site/cpu.js").read_text() + """
 const words = JSON.parse(require("fs").readFileSync(0,"utf8"));
 console.log(JSON.stringify(words.map(word => {

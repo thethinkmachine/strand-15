@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from font import art
+from font import LABELS, outs, shapes
 from nested import nested
 from ports import ports
 
@@ -83,6 +83,64 @@ def key(name):
     return h
 
 
+def macro(src, name, expand):
+    """Replace every name(...); by a block. The arguments may hold brackets of their own."""
+    found = re.compile(rf"\b{name}\(")
+    at = 0
+    while m := found.search(src, at):
+        args, depth, quoted, i = [""], 0, False, m.end()
+        while depth or quoted or src[i] != ")":
+            c = src[i]
+            quoted ^= c in "\"'" and src[i - 1] != "\\"
+            depth += (c == "(") - (c == ")") if not quoted else 0
+            if c == "," and not depth and not quoted:
+                args.append("")
+            else:
+                args[-1] += c
+            i += 1
+        assert src[i + 1] == ";", src[m.start() : i + 2]
+        block = "{" + expand(*args) + "}"
+        src = src[: m.start()] + block + src[i + 2 :]
+        at = m.start() + len(block)
+    return src
+
+
+def letters_of(quoted):
+    return json.loads(quoted)
+
+
+def drawing(src):
+    """The commands of docs/screen.md, written out where they are used. A CALL walks back to ROM zero."""
+    labels = {}
+
+    def label(quoted):
+        text = letters_of(quoted)
+        if not text.strip():
+            return f"tx+={5 * len(text)};"
+        which = labels.setdefault(text, LABELS + len(labels))
+        return outs(12, which, "tx", "ty", 0) + f"tx+={5 * len(text)};"
+
+    def colour(ink):
+        return outs(2, int(ink) + 1 if ink.isdigit() else f"({ink})+1")
+
+    # The inside of a window starts at 4, 14 of its shape
+    src = re.sub(r"\bwx\b", "4", src)
+    src = re.sub(r"\bwy\b", "14", src)
+    src = macro(src, "rect", lambda x, y, w, h, ink: colour(ink) + outs(6, x, y, w, h))
+    src = macro(src, "at", lambda x, y, ink: colour(ink) + f"tx={x};ty={y};")
+    src = macro(src, "glyph", lambda v: f"tg={v};if(tg>=97 && tg<=122)tg-=32;" + outs(12, "tg", "tx", "ty", 0) + "tx+=5;")
+    src = macro(src, "LABEL", label)
+    src = macro(src, "PLACE", lambda which, x, y: outs(12, which, x, y, 0))
+    src = macro(src, "DEVICE", lambda which: outs(which, 0))
+    src = macro(src, "text", lambda c: outs(15, 1, c))
+    src = macro(src, "say", lambda s: outs(15, len(letters_of(s))) + f"say({s});")
+    src = macro(src, "SYMBOLS", lambda s: outs(1004, len(letters_of(s))) + f"say({s});")
+    fold = re.compile(r"(?<=[(,=])(\d+)\+(\d+)(?=[,);+])")
+    while (folded := fold.sub(lambda m: str(int(m[1]) + int(m[2])), src)) != src:
+        src = folded
+    return src + shapes(labels)
+
+
 def prepare():
     src = "\n".join(
         (BASE / (name + ".s15")).read_text()
@@ -104,18 +162,7 @@ def prepare():
     src = src.replace("// WRITEBYTE", "tape_put(v);tape_right();v>>=1;" * 8)
     src = src.replace("// READBYTE", "v=0;" + "".join(f"v|=tape_get()<<{i};tape_right();" for i in range(8)))
 
-    # Inline leaf display routines. A CALL otherwise walks back to ROM zero.
-    def rectangle(m):
-        x, y, w, h, c = m[1].split(",")
-        return f"{{out(32768+({c}));out(({y})*256+({x}));out(({h})*256+({w}));}}"
-
-    def anchor(m):
-        x, y, c = m[1].split(",")
-        return f"{{out(33024+({c}));out(({y})*256+({x}));}}"
-
-    src = re.sub(r"\brect\(([^();]+)\);", rectangle, src)
-    src = re.sub(r"\bat\(([^();]+)\);", anchor, src)
-    return art(src)
+    return drawing(src)
 
 
 def generate():

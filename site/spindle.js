@@ -1,19 +1,22 @@
 "use strict";
 // The computer that Spindle boots on: a screen, a keyboard, a mouse, a clock and a tape drive.
-// The kernel sends all text, rectangles and 4x6 letter masks. This page knows no fonts or windows.
+// The kernel draws with the commands of docs/screen.md, and screen.js reads them. This page knows no
+// fonts or windows. What a screen does not have goes through commands of Spindle's own:
+// 1000 save, 1001 restart, 1002 send a message, 1003 read a listing, 1004 a piece of the program made
+// from it, 1005 whether that worked, 1006 start the inner machine, 1007 a note, 1008 the time.
 (() => {
 const $=id=>document.getElementById("os-"+id);
-const palette=["231537","fff2d3","ffbc22","5ee1be","ea4058","2981da","ffa7b7","ead1b9",
-  "3f3580","8850ab","e97987","ffaf62","54397d","64464b","769ba9","ffffff"].map(c=>"#"+c);
 const TAPES="Program,ACC,Flags,Operand,RAM,Counter,X,Stack,Input,Output,Place,Scratch,Y,New code,Data".split(",");
-const view=$("display"),ctx=view.getContext("2d"),term=$("console"),bezel=$("bezel");
+const HOST=256,view=$("display"),term=$("console"),bezel=$("bezel");
 const queue=new MessageChannel(),storageKey="strand15.spindle.disk.v1",SIZE=32768;
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 let tm=true,mode=1,disk=new Uint8Array(SIZE),checkpoint=disk,ephemeral=false,paused=false;
-let cpu,wasm,gen=0,phase=0,x,y,fg,mask,ink,terminal="",input=[],ready=false,spent=0,bootAgain;
-let near=false,posted=-1,loading,settled=0,timers=false;
-let sound,soundStart=0,wantNote=false,noteSlot=0,launchGuest=false,replaying=false;
-let channel,packet,video=false,down=false,events=[],prevstamp=0;
+let cpu,wasm,gen=0,screen=new Screen(),drawn=0,ready=false,spent=0,bootAgain;
+let near=false,posted=-1,loading,settled=0,timer;
+let sound,soundStart=0,noteSlot=0,launchGuest=false,replaying=false;
+let channel,video=false,down=false,events=[],prevstamp=0;
+const held=new Set();                                   // the arrows that are down
+let input=[],reading;                                   // what waits to be read, a list of numbers for each key or click
 let nested=false,system,stream="",index=0,built="",assembling=false;
 const int=n=>n.toLocaleString("en");
 function readStorage(){
@@ -38,7 +41,7 @@ function graphics(on){
   $("desktop").setAttribute("aria-pressed",on);$("shell").setAttribute("aria-pressed",!on);
 }
 function note(v){
-  wantNote=false;
+  if(!noteSlot && sound)soundStart=sound.currentTime+.04;
   if(v>0 && v<=8 && sound){
     const when=soundStart+noteSlot*.16;
     const osc=sound.createOscillator(),gain=sound.createGain();
@@ -60,54 +63,37 @@ function assembled(ok){
     $("result").textContent=built===BOOT.rom?`Done. All ${int(built.length)} symbols match the kernel that made it.`:"Done. This kernel is not the original.";
   }catch(e){$("result").textContent=e.message}
 }
-// One word from the output tape
-function consume(v){
-  if(wantNote){note(v);return}
-  if(assembling){
-    if(v===65526 || v===65527)assembled(v===65526);else built+=String.fromCharCode(v);
-    return;
-  }
-  if(phase===1){x=v&255;y=v>>8;phase=2;return}
-  if(phase===2){ctx.fillStyle=palette[ink];ctx.fillRect(x,y,v&255,v>>8);phase=0;return}
-  if(phase===3){x=v&255;y=v>>8;phase=0;return}
-  if(phase===4){
-    mask=(mask<<16)|v;ctx.fillStyle=palette[fg];
-    for(let i=0;i<24;i++)if(mask&(1<<(23-i)))ctx.fillRect(x+i%4,y+(i>>2),1,1);
-    x+=5;phase=0;return;
-  }
-  if(packet){
-    if(v===0){channel?.postMessage(packet);packet=null}else packet.push(v);
-    return;
-  }
-  switch(v){
-    case 65520:deviceSave();return;
-    case 65521:bootAgain=true;return;
-    case 65522:packet=[];return;
-    case 65523:if(!video)graphics(true);return;
-    case 65524:graphics(false);terminal="";return;
-    case 65525:
+// The commands that are Spindle's own
+function device(command,numbers){
+  switch(command){
+    case 1000:deviceSave();return;
+    case 1001:bootAgain=true;return;
+    case 1002:channel?.postMessage(numbers);return;
+    case 1003:
       assembling=true;built="";index=0;stream=$("listing").value.trimEnd();
       if(!stream.endsWith("!"))stream+="\n!";
       $("install").hidden=true;$("result").textContent="Assembling…";return;
-    case 65528:launchGuest=true;return;
-    case 65529:
-      wantNote=true;
-      if(!noteSlot && sound)soundStart=sound.currentTime+.04;
-      return;
-    case 65530:
+    case 1004:built+=String.fromCharCode(...numbers);return;
+    case 1005:assembled(numbers[0]===1);return;
+    case 1006:launchGuest=true;return;
+    case 1007:note(numbers[0]);return;
+    case 1008:
       if(!replaying){
         const d=new Date();
-        input.unshift(d.getFullYear(),d.getMonth()+1,d.getDate(),d.getHours(),d.getMinutes(),d.getSeconds());
+        input.unshift([d.getFullYear(),d.getMonth()+1,d.getDate(),d.getHours(),d.getMinutes(),d.getSeconds()]);
       }
-      return;
-    case 65531:case 65532:timers=v===65531;return;
   }
-  if(v>=32768 && v<32784){phase=1;ink=v&15}
-  else if(v>=33024 && v<33040){phase=3;fg=v&15}
-  else if(v>=36864 && v<37120){phase=4;mask=v&255}
-  else if(v===8)terminal=terminal.slice(0,-1);
-  else if(v===12)terminal="";
-  else if(v<128)terminal+=String.fromCharCode(v);
+}
+// The desktop is 120 high. The shell is only text, with a line above it that this page has no use for.
+function display(){
+  const picture=screen.shows>drawn?screen.picture:null;
+  drawn=screen.shows;
+  if(picture){
+    graphics(picture.h===view.height);
+    if(video)Screen.paint(view,picture);
+  }
+  const text=screen.text.slice(-20000);
+  if(term.textContent!==text){term.textContent=text;term.scrollTop=term.scrollHeight}
 }
 
 $("tapes").innerHTML=TAPES.map(name=>`<div class="tape"><span class="label">${name}</span><div class="cells"><span><span></span></span><b></b><span></span></div></div>`).join("");
@@ -134,8 +120,7 @@ function report(message){
   $("steps").textContent=tm?int(wasm.ticks()):"—";
   if(!tm)$("last").textContent="—";
   $("rate").textContent=tm && spent?Math.round(wasm.ticks()/spent/1000)+" million":"—";
-  if(terminal.length>24000)terminal=terminal.slice(-20000);
-  if(term.textContent!==terminal){term.textContent=terminal;term.scrollTop=term.scrollHeight}
+  display();
   if(tm)tapes();
 }
 // Nothing runs while the screen is far away
@@ -150,42 +135,42 @@ queue.port1.onmessage=({data})=>{
     do{
       if(tm){
         status=wasm.step(300000);
-        for(const v of new Uint16Array(wasm.memory.buffer,wasm.buffer(),wasm.take()))consume(v);
+        for(const v of new Uint16Array(wasm.memory.buffer,wasm.buffer(),wasm.take()))screen.number(v);
       }else{
         cpu.run(30000);
-        const words=cpu.output.split(";");cpu.output="";
-        for(const v of words)if(v)consume(parseInt(v,2));
+        screen.add(cpu.output);cpu.output="";
         status=({ready:0,waiting:1,halted:2})[cpu.status]??3;
       }
       if(launchGuest){guest();return}
       if(bootAgain){boot(mode);return}
-      if(status===1 && (index<stream.length || input.length)){
+      if(status===1 && (index<stream.length || reading.length || input.length)){
         const extra=index<stream.length;
-        const n=extra?stream.charCodeAt(index++):input.shift();
+        if(!extra && !reading.length){events.push(input[0]);reading=[...input.shift()]}
+        const n=extra?stream.charCodeAt(index++):reading.shift();
         if(tm)wasm.feed(n);else cpu.feed(n);
-        if(!extra)events.push(n);
         status=0;
       }
       if(status)break;
     }while(performance.now()-ts<12);
     spent+=performance.now()-ts;
     if(status===3)throw Error("The machine stopped: an instruction it does not know, or no more room.");
-    ready=status===1;if(ready)replaying=false;
+    ready=status===1;if(ready){replaying=false;wait()}
     if(status || performance.now()-prevstamp>90){report(ready?"Ready":status===2?"Halted":"Running");prevstamp=performance.now()}
     if(!status)request();
   }catch(e){fail(e)}
 };
 function boot(which){
-  gen++;timers=launchGuest=replaying=wantNote=false;noteSlot=0;mode=which;input=[which];
-  spent=phase=settled=0;terminal="";events=[];checkpoint=disk.slice();
-  ready=paused=bootAgain=down=assembling=false;packet=null;stream=nested?system:"";index=0;
+  gen++;launchGuest=replaying=false;noteSlot=0;mode=which;input=[[HOST+which]];reading=[];
+  clearTimeout(timer);held.clear();screen=new Screen();screen.onown=device;
+  spent=drawn=settled=0;events=[];checkpoint=disk.slice();
+  ready=paused=bootAgain=down=assembling=false;stream=nested?system:"";index=0;
   $("feedback").textContent="";$("pause").textContent="Pause";
   $("storage").textContent=ephemeral?"This is a temporary tape. Export it if you want to keep it, or go back to your saved tape.":"Your files stay in this browser. Export the tape for a copy.";
   $("restore").disabled=!ephemeral;
   $("engine").value=tm?"tm":"fast";
   $("tapes").hidden=!tm;$("untaped").hidden=tm;
   $("leave").hidden=!nested;
-  ctx.fillStyle=palette[0];ctx.fillRect(0,0,160,120);
+  view.getContext("2d").clearRect(0,0,view.width,view.height);
   graphics(which===1);
   try{
     if(tm){
@@ -201,12 +186,20 @@ function boot(which){
   }catch(e){fail(e)}
 }
 function guest(){tm=false;nested=ephemeral=true;boot(0)}
-function write(values){
-  if(input.length>16384)return;
-  input.push(...values);
+function write(...presses){
+  if(input.length>16384 && presses[0][0]!==Screen.POINTER)return;
+  input.push(...presses);
   if(ready){ready=false;$("state").textContent="Running";request()}
 }
-function type(text){write([...text].filter(c=>c==="\n" || (c>=" " && c<="~")).map(c=>c.charCodeAt(0)))}
+function type(text){write(...[...text].filter(c=>c==="\n" || (c>=" " && c<="~")).map(c=>[Screen.typed(c)]))}
+// A program with a pace goes on by itself: it is told which arrows are down, or that nothing is
+function wait(){
+  clearTimeout(timer);
+  if(screen.pace)timer=setTimeout(()=>{
+    if(!near || paused || document.hidden)wait();
+    else if(ready && !input.length)write([[...held].reduce((a,b)=>a|b,0)]);
+  },screen.pace);
+}
 
 // The keyboard and the mouse
 function point(e){
@@ -218,16 +211,21 @@ view.onpointerdown=e=>{
   if(e.button)return;
   if(window.AudioContext && !sound)sound=new AudioContext();
   bezel.focus({preventScroll:true});view.setPointerCapture(e.pointerId);down=true;
-  const [x,y]=point(e);write([32768+y*160+x]);
+  write([Screen.POINTER,...point(e),1]);
 };
-view.onpointermove=e=>{if(down && !input.length)write([263,...point(e)])};
-view.onpointercancel=view.onpointerup=e=>{if(down){down=false;write([263,...point(e),262])}};
+view.onpointermove=e=>{if(down && !input.length)write([Screen.POINTER,...point(e),1])};
+view.onpointercancel=view.onpointerup=e=>{if(down){down=false;write([Screen.POINTER,...point(e),0])}};
 bezel.onkeydown=e=>{
   if(e.key==="Tab" && (video || e.shiftKey))return;   // a way out for people without a mouse
-  const k=e.ctrlKey&&e.key==="c"?3:({Enter:10,Backspace:8,Escape:27,ArrowUp:256,Tab:9})[e.key];
-  if(e.metaKey || e.altKey || (e.ctrlKey&&!k))return;
-  if(k || e.key.length===1){e.preventDefault();write([k||e.key.charCodeAt(0)])}
+  const k=e.ctrlKey&&e.key==="c"?Screen.key("Escape"):e.key.length===1?Screen.typed(e.key):Screen.key(e.key);
+  if(e.metaKey || e.altKey || (e.ctrlKey&&e.key!=="c") || !k)return;
+  e.preventDefault();
+  if(k<16)held.add(k);
+  if(e.repeat && screen.pace)return;                   // an arrow is asked for as often as the program wants, and the rest count once
+  write([k]);
 };
+bezel.onkeyup=e=>held.delete(Screen.key(e.key));
+bezel.onblur=()=>held.clear();
 bezel.onpaste=e=>{e.preventDefault();type(e.clipboardData.getData("text"))};
 $("send").onsubmit=e=>{e.preventDefault();type($("entry").value+"\n");$("entry").value=""};
 
@@ -249,10 +247,8 @@ on("pause",()=>{
 $("engine").onchange=()=>{tm=$("engine").value==="tm";load().then(()=>boot(mode),fail)};
 if(!document.fullscreenEnabled)$("full").hidden=true;
 on("full",()=>bezel.requestFullscreen().then(()=>bezel.focus()));
-on("save",()=>{
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([disk]));a.download="SPINDLE.TAP";a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
-});
+on("save",()=>download("SPINDLE.TAP",disk));
+on("word",()=>downloadWord("spindle",system));
 on("load",()=>$("file").click());
 $("file").onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
@@ -266,7 +262,7 @@ $("cable").onchange=e=>{
   channel?.close();channel=null;
   if(e.target.checked){
     channel=new BroadcastChannel("spindle-wire");
-    channel.onmessage=({data})=>{if(Array.isArray(data)&&data.length<=255&&data.every(v=>Number.isInteger(v)&&v>=32&&v<127))write([261,...data,0])};
+    channel.onmessage=({data})=>{if(Array.isArray(data)&&data.length<=255&&data.every(v=>Number.isInteger(v)&&v>=32&&v<127))write([1000,data.length,...data])};
   }
 };
 on("make",()=>{own();tm=false;ephemeral=true;boot(2);type("rebuild\n");show()});
@@ -279,7 +275,7 @@ on("rewind",()=>{
   const keys=events.slice(1,Math.max(1,+$("position").value));
   disk=checkpoint.slice();ephemeral=true;
   $("cable").checked=false;channel?.close();channel=null;
-  boot(mode);replaying=true;write(keys);show();
+  boot(mode);replaying=true;write(...keys);show();
 });
 function add(to,title,action){
   const button=document.createElement("button");
@@ -295,7 +291,6 @@ for(const [title,script] of Object.entries({
   "Edit a file":"edit log\nA computer on fifteen tapes.\nAnother day, another boot.\n.\ncat log",
   "Look around":"uname\ntree /\nfree\nfsck"
 }))add("scripts",title,()=>{scratch();boot(0);type(script+"\n");show()});
-setInterval(()=>{if(timers && near && ready && !paused && !replaying && !input.length)write([260])},300);
 
 function load(){
   return loading??=(async()=>{

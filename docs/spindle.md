@@ -29,7 +29,13 @@ The last command searches /bin and prints 42. Try `help` for the command index. 
 * **Fast CPU** runs the same ROM at instruction level. The browser uses the site's JavaScript CPU and the command-line and firmware versions use [fast.h](../spindle/fast.h). Use this for compiling, compacting a full tape and nested execution.
 * **Native** compiles the shared kernel source for x86-64. It is available in the Linux and UEFI builds. It does not run the kernel through STRAND-15. Loaded S15X programs still use a guest execution engine. Native kernel operations have no STRAND instruction or transition count.
 
-The kernel generates display commands with coordinates, colors, rectangle dimensions and literal 4 × 6 pixel glyph masks. The platform supplies the display, keyboard, pointer, clock, timer and storage devices. Window policy, editing, shell parsing, compilation, scheduling and tape layout execute inside the kernel. The browser adds a tone device and an optional same-origin message channel.
+The kernel draws with the commands of [the screen standard](screen.md), and takes its keys and its mouse. Each window, letter and label is a shape, so moving a window only places it again. The platform supplies the display, keyboard, pointer, clock, timer and storage devices. Window policy, editing, shell parsing, compilation, scheduling and tape layout execute inside the kernel. The browser adds a tone device and an optional same-origin message channel.
+
+What a screen does not have goes through commands of Spindle's own: 1000 saves the tape, 1001 restarts, 1002 sends a message, 1003 to 1005 are for the assembler, 1006 starts the inner machine, 1007 is a note and 1008 asks for the time. A platform that has them says so with its first word, 256 for the shell, 257 for the desktop or 258 for recovery. Anything else, or nothing, starts the desktop with only a screen and a keyboard. That is how the same machine word runs in AutomataStudio. **Download .word** on the website saves that word as a file. There the date stays at 1 January 2026, and nothing is kept once the run ends.
+
+### With the keys alone
+
+The arrows move the pointer, faster the longer you hold them, and Space presses. Space again lets go of a window you are dragging. In Notes, Code Studio and Contacts, letters go into the text. Elsewhere T opens the shell, M the menu, 1 to 9 an application, and X or Esc closes the window.
 
 ## Boot the x86-64 image
 
@@ -50,7 +56,7 @@ qemu-system-x86_64 -machine q35 -m 256M -net none \
 | Fast CPU | 3 | 4 |
 | Native | 5 | 6 |
 
-Use arrow keys and F1 to point and click if firmware pointer input is unavailable. F10 leaves the session. Option 8 starts the recovery shell without the startup script. Option 7 appears after a verified rebuild.
+Use the arrow keys and Space to point and click if firmware pointer input is unavailable. F10 leaves the session. Option 8 starts the recovery shell without the startup script. Option 7 appears after a verified rebuild.
 
 For a boot experiment, select 5, enter `write proof durable`, then `rebuild`. Wait for the message confirming REBUILT.S15 was saved. Shut down with `shutdown`, restart QEMU with the same working disk and choose 7. Run `cat proof`. You are now reading a file created by native code from a reassembled kernel executing through the 15-tape machine.
 
@@ -58,7 +64,7 @@ The image boots directly under x86-64 UEFI and uses firmware Boot Services throu
 
 ## Linux terminal
 
-From the extracted package run `./spindle 1 0 my.tap`. Make the file executable with `chmod +x spindle` if extraction did not preserve permissions. The first argument selects 0 for tapes, 1 for Fast CPU or 2 for native. The second selects 0 for shell, 1 for graphical output or 2 for recovery. The optional final argument names a tape, created on first save. Without it, storage lasts for one process. Use the browser or UEFI for interactive graphics. Set TRACE=1 for raw output words.
+From the extracted package run `./spindle 1 0 my.tap`. Make the file executable with `chmod +x spindle` if extraction did not preserve permissions. The first argument selects 0 for tapes, 1 for Fast CPU or 2 for native. The second selects 0 for shell, 1 for graphical output or 2 for recovery. The optional final argument names a tape, created on first save. Without it, storage lasts for one process. Use the browser or UEFI for interactive graphics. Set TRACE=1 for raw output words, or SHOT=picture.ppm for a file with the last picture.
 
 ```sh
 printf 'write note durable\nshutdown\n' | ./spindle 2 0 my.tap
@@ -120,14 +126,23 @@ Counts below use a blank disk unless otherwise indicated. The first three cases 
 
 | Run | Completed CPU instructions | TM transitions |
 | --- | ---: | ---: |
-| Shell ready | 482 | 1,389,652 |
-| Desktop ready | 3,669 | 8,413,341 |
-| Boot and calculate 6 × 7 | 3,822 | 11,219,362 |
-| Write, read and shut down | 13,937 | 72,768,385 |
-| Remount and read | 9,981 | 58,072,303 |
-| Compile and execute the small C example | 32,653 | 381,449,275 |
+| Shell ready | 521 | 1,641,972 |
+| Desktop ready | 18,013 | 10,790,198 |
+| Desktop ready, with only a screen and a keyboard | 19,941 | 28,581,032 |
+| Boot and calculate 6 × 7 | 3,964 | 13,033,624 |
+| Write, read and shut down | 14,298 | 82,009,531 |
+| Remount and read | 10,184 | 64,487,400 |
+| Compile and execute the small C example | 33,218 | 397,210,961 |
 
-Tape travel dominates the cost. Boot initializes the root directory in tape order, frequently accessed call frames sit near the hot data, and the display emits rectangle runs and packed glyph masks. Desktop boot used 109,075,625 transitions in an earlier development build. The same initial picture now takes about 13 times fewer transitions. This measures kernel work. Wall time also depends on the simulator and host.
+Tape travel dominates the cost. Boot initializes the root directory in tape order, what is read often sits near the start of the RAM tape, and windows are shapes that are placed rather than drawn again. This measures kernel work. Wall time also depends on the simulator and host.
+
+| On the desktop | TM transitions |
+| --- | ---: |
+| Move the pointer | 660,000 |
+| Type a letter in Notes | 500,000 |
+| Drag a window one step | 2,180,000 |
+| Draw in Paint, one step | 3,200,000 to 5,600,000 |
+| Open Notes | 18,000,000 |
 
 [check_desktop.cjs](../spindle/check_desktop.cjs) uses the desktop with a mouse and keyboard and checks that no application loses a file. [verify.py](../spindle/verify.py) exercises longer scripts and compares the terminal output and complete tape files across the three engines. [boot_test.py](../spindle/boot_test.py) boots every firmware menu choice on a copy of the disk, compares the three framebuffer captures and checks that option 7 can read the file written under option 5.
 
