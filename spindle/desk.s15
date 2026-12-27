@@ -1,0 +1,389 @@
+// Weave. Rectangle packets repeat a pixel, mask packets carry 24 literal
+// bitmap pixels. The device knows no fonts, widgets, coordinates or titles.
+void rect(word x,word y,word w,word h,word ink){
+    out(32768+ink);out(y*256+x);out(h*256+w);
+}
+void at(word x,word y,word ink){out(33024+ink);out(y*256+x);}
+void digits(word v){if(v>=10)digits(v/10);glyph(48+v%10);}
+void icon(word id,word x,word y){
+    rect(x+1,y+2,15,12,0);rect(x,y,15,12,1);rect(x+1,y+1,13,10,id==1?3:id==2?0:id==3?6:4);
+    at(x+3,y+3,id==2?1:0);
+    if(id==1){LABEL("FS");}
+    if(id==2){LABEL(">_");}
+    if(id==3){LABEL("AB");}
+    if(id==4){LABEL("*+");}
+    at(x-4,y+15,1);
+    if(id==1){LABEL("FILES");}
+    if(id==2){LABEL("SHELL");}
+    if(id==3){LABEL("NOTES");}
+    if(id==4){LABEL("PAINT");}
+}
+void background(){
+    word i;
+    rect(0,0,160,120,8);
+    rect(0,29,160,21,9);rect(0,50,160,20,10);rect(0,70,160,43,11);
+    rect(116,22,22,26,2);rect(112,25,30,20,2);rect(109,29,36,12,2);
+    rect(108,35,40,1,9);rect(108,39,40,2,9);rect(108,43,40,2,9);
+    for(i=0;i<20;i++){
+        rect(i*3,92-i*2,4,16+i*2,12);
+        rect(60+i*3,52+i*2,4,55-i*2,12);
+        rect(158-i*3,58+i*2,3,50-i*2,0);
+    }
+    rect(0,0,160,10,1);rect(0,10,160,1,0);
+    rect(3,2,6,6,4);rect(5,3,2,4,1);
+    at(12,2,0);LABEL("STRAND/OS");
+    at(119,2,0);LABEL("SPINDLE");
+    icon(1,8,16);icon(2,8,39);icon(3,8,62);icon(4,8,85);
+    rect(0,109,160,11,0);
+    at(4,112,2);LABEL("MENU");
+    at(32,112,1);LABEL("CALC  TASKS  GAME  INFO");
+}
+void title(word id){
+    if(id==1){LABEL("FILES");}
+    if(id==3){LABEL("NOTES");}
+    if(id==4){LABEL("PAINT");}
+    if(id==5){LABEL("CALCULATOR");}
+    if(id==6){LABEL("PROCESSES");}
+    if(id==7){LABEL("THREE IN A ROW");}
+    if(id==8){LABEL("ABOUT STRAND/OS");}
+    if(id==9){LABEL("APPLICATIONS");}
+    if(id==10){LABEL("TAPE UTILITY");}
+    if(id==11){LABEL("NETWORK");}
+    if(id==12){LABEL("CALENDAR");}
+    if(id==13){LABEL("PREFERENCES");}
+    if(id==14){LABEL("PIXEL VIEWER");}
+    if(id==15){LABEL("SHEET");}
+    if(id==16){LABEL("CHESS");}
+    if(id==17){LABEL("NEURAL LAB");}
+    if(id==18){LABEL("MANDELBROT");}
+    if(id==19){LABEL("GRAPH PLOTTER");}
+    if(id==20){LABEL("CODE STUDIO");}
+    if(id==21){LABEL("HELP");}
+    if(id==22){LABEL("RECORDS");}
+    if(id==23){LABEL("CLOCK");}
+    if(id==24){LABEL("VIRTUAL MACHINE");}
+    if(id==25){LABEL("PACKAGES");}
+    if(id==26){LABEL("NOTE TRACKER");}
+    if(id==27){LABEL("GAME CENTRE");}
+
+}
+void filesview(){
+    word i,j=0,k,n=0;
+    at(wx,wy,4);LABEL("UP / ");digits(cwd);at(wx+68,wy,4);LABEL("<    >");
+    for(i=2;i<64 && j<6;i++)if(tab[i] && par[i]==cwd){
+        if(n++<folderpage*6)continue;
+        windows[j]=i;
+        at(wx,wy+9+j*8,0);
+        if(tab[i]==2){LABEL("/");}else{LABEL(" ");}
+        for(k=0;k<15 && names[i*16+k];k++)glyph(names[i*16+k]);
+        j++;
+    }
+    slots=j;
+}
+void notesview(){
+    word i,x=0,y=0;
+    at(wx,wy,4);LABEL("SAVE    COPY   PASTE");
+    at(wx,wy+10,0);
+    for(i=0;i<editlen && y<6;i++){
+        if(notes[i]!=10){glyph(notes[i]);x++;}
+        if(x==21 || notes[i]==10){x=0;y++;at(wx,wy+10+y*8,0);}
+    }
+    if(y<6)rect(wx+x*5,wy+10+y*8,1,6,4);
+}
+void paintview(){
+    word i;
+    for(i=0;i<8;i++)rect(wx+i*9,wy,8,6,i);
+    at(wx+80,wy,4);LABEL("SAVE");
+    rect(wx,wy+8,104,48,1);
+    for(i=0;i<slider;i++)if(pixels[i])rect(wx+(i%50)*2,wy+8+(i/50)*2,2,2,pixels[i]-1);
+}
+void panel(word id){
+    word i,j,k;
+    wx=px[id]+4;wy=py[id]+14;
+    if(id>=16){otherpanel(id);return;}
+    if(id==8){
+        rect(wx+2,wy+1,28,27,0);
+        rect(wx,wy,28,27,2);rect(wx+5,wy+5,18,4,4);rect(wx+5,wy+9,4,6,4);
+        rect(wx+5,wy+12,18,4,4);rect(wx+19,wy+15,4,5,4);rect(wx+5,wy+19,18,4,4);
+        at(wx+34,wy+3,0);LABEL("STRAND/OS  1.0");
+        at(wx+34,wy+13,8);LABEL("SPINDLE 2");
+        at(wx+34,wy+22,8);LABEL("15 TAPES");
+        at(wx,wy+36,0);LABEL("43 INSTRUCTIONS");
+        at(wx,wy+46,4);LABEL("2044 TRANSITIONS");
+    }
+    if(id==1)filesview();
+    if(id==3)notesview();
+    if(id==4 || id==14)paintview();
+    if(id==5){
+        rect(wx,wy,104,10,0);at(wx+4,wy+2,1);digits(calcval);
+        for(i=0;i<16;i++){
+            j=wx+i%4*26;k=wy+12+i/4*11;
+            rect(j,k,24,10,i%4==3?2:7);at(j+10,k+2,0);
+            if(i==3){LABEL("+");}else if(i==7){LABEL("-");}
+            else if(i==11){LABEL("*");}else if(i==12){LABEL("C");}
+            else if(i==13){LABEL("0");}else if(i==14){LABEL("=");}
+            else if(i==15){LABEL("/");}else digits(i-i/4+1);
+        }
+    }
+    if(id==6){
+        at(wx,wy,4);LABEL("PID  PC  TICKS");
+        j=0;
+        for(i=1;i<16 && j<5;i++)if(task[i]){
+            at(wx,wy+10+j*9,0);digits(i);at(wx+26,wy+10+j*9,0);digits(pc[i]);
+            at(wx+46,wy+10+j*9,0);digits(used[i]);j++;
+        }
+        if(!j){at(wx,wy+15,0);LABEL("NO USER JOBS");}
+        at(wx,wy+50,4);LABEL("RUN 16 TICKS");
+    }
+    if(id==7){
+        for(i=0;i<9;i++){
+            j=wx+i%3*19;k=wy+i/3*19;
+            rect(j,k,17,17,7);at(j+7,k+5,grid[i]==1?4:0);
+            if(grid[i])glyph(grid[i]==1?'X':'O');
+        }
+        at(wx+62,wy+4,0);if(hit){LABEL("WIN ");glyph(hit==1?'X':'O');}
+        else if(marks==9){LABEL("DRAW");}else{LABEL("TURN ");glyph(marks&1?'O':'X');}
+        at(wx+62,wy+42,4);LABEL("RESET");
+    }
+    if(id==9){
+        at(wx,wy+52,4);
+        if(menupage){
+            LABEL("<   BACK");
+            at(wx,wy,0);LABEL("CHESS      RECORDS");
+            at(wx,wy+9,0);LABEL("XOR        CLOCK");
+            at(wx,wy+18,0);LABEL("FRACTAL    VM");
+            at(wx,wy+27,0);LABEL("PLOT       PACKAGES");
+            at(wx,wy+36,0);LABEL("STUDIO     TRACKER");
+            at(wx,wy+45,0);LABEL("HELP       GAMES");
+            return;
+        }
+        LABEL("MORE APPS    >");
+        at(wx,wy,0);LABEL("FILES      TAPE");
+        at(wx,wy+9,0);LABEL("SHELL      NETWORK");
+        at(wx,wy+18,0);LABEL("NOTES      CALENDAR");
+        at(wx,wy+27,0);LABEL("PAINT      SETTINGS");
+        at(wx,wy+36,0);LABEL("CALC       VIEWER");
+        at(wx,wy+45,0);LABEL("TASKS      SHEET");
+    }
+    if(id==10){
+        at(wx,wy,0);LABEL("TAPEFS    VOL. 1");
+        at(wx,wy+12,0);digits(jlen);LABEL(" COMMITS");
+        j=0;for(i=1;i<64;i++)if(!tab[i])j++;
+        at(wx,wy+24,0);digits(j);LABEL(" FREE NODES");
+        at(wx,wy+40,4);if(fault){LABEL("READ ONLY");}else{LABEL("MOUNTED");}
+    }
+    if(id==11){
+        at(wx,wy,0);LABEL("INBOX");
+        for(i=0;i<news && i<100;i++){
+            if(!(i%20))at(wx,wy+10+i/20*8,0);
+            glyph(inbox[i]);
+        }
+    }
+    if(id==12){
+        at(wx,wy,0);LABEL("<  ");digits(month);LABEL(" / ");digits(year);LABEL("  >");
+        j=year-1;k=j+j/4-j/100+j/400;
+        for(i=1;i<month;i++)k+=days(i);
+        k%=7;
+        for(i=1;i<=days(month);i++){
+            at(wx+k%7*15,wy+9+k/7*8,k%7>4?4:0);digits(i);k++;
+        }
+    }
+    if(id==13){
+        at(wx,wy,0);LABEL("TITLE BAR COLOUR");
+        for(i=0;i<8;i++)rect(wx+i*13,wy+14,11,11,i);
+        at(wx,wy+37,0);LABEL("ESC CLOSES A WINDOW");
+    }
+    if(id==15){
+        j=0;
+        for(i=0;i<8;i++){
+            rect(wx+i%2*50,wy+i/2*11,48,10,selected==i?2:7);
+            at(wx+2+i%2*50,wy+2+i/2*11,0);digits(vars[i]);j+=vars[i];
+        }
+        at(wx,wy+48,4);LABEL("SUM ");digits(j);
+    }
+}
+word days(word m){
+    if(m==2)return 28+(year%4==0 && (year%100!=0 || year%400==0));
+    return m==4 || m==6 || m==9 || m==11?30:31;
+}
+void window(word id){
+    word x=px[id],y=py[id];
+    rect(x+2,y+3,116,75,0);rect(x,y,116,75,0);
+    rect(x+1,y+1,114,73,1);
+    rect(x+2,y+2,112,9,shade);
+    at(x+5,y+4,shade==0?1:0);title(id);
+    at(x+97,y+4,shade==0?1:0);LABEL("- X");
+    panel(id);
+}
+void redraw(){
+    background();
+    if(active && active!=focus)window(active);
+    if(focus)window(focus);
+    out(65523);
+}
+void openapp(word id){
+    if(id==2){gui=0;out(65524);say("STRAND/UX   startx returns to desktop\n");return;}
+    if(!id || id>27)return;
+    if(id>=14)appinit(id);
+    if(id==9)menupage=0;
+    if(id==1)folderpage=0;
+    if(id!=focus){active=focus;focus=id;}
+    if(!py[id]){px[id]=36;py[id]=18;}
+    redraw();
+}
+void desktop(){
+    gui=1;shade=2;pen=4;active=0;
+    if(!focus)focus=8;
+    if(!py[focus]){px[focus]=33;py[focus]=25;}
+    redraw();
+}
+void calculate(word key){
+    if(key=='C'){calcval=0;operand=0;op=0;digit=0;}
+    else if(key>=48 && key<=57){
+        if(digit)calcval=0;
+        calcval=calcval*10+key-48;digit=0;
+    }else if(key=='+' || key=='-' || key=='*' || key=='/' || key=='='){
+        if(op=='+')calcval=operand+calcval;
+        if(op=='-')calcval=operand-calcval;
+        if(op=='*')calcval=operand*calcval;
+        if(op=='/' && calcval)calcval=operand/calcval;
+        operand=calcval;op=key;digit=1;
+    }
+}
+void closewin(){focus=active;active=0;redraw();}
+void saveview(word id){
+    word j;
+    if(id==3){
+        if(!file){NAME("memo");file=lookup(2);if(!file)file=create(2,1);}
+        count=editlen;
+        for(j=0;j<count;j++)buf[j]=notes[j];
+        if(!store(file,0))msg=1;
+    }else{
+        NAME("sketch");j=lookup(2);if(!j)j=create(2,1);
+        count=0;
+        for(cell=0;cell<slider;cell++)if(pixels[cell]){
+            if(count>=254){msg=1;count=0;return;}
+            buf[count++]=cell&255;buf[count++]=(cell>>8)+16*pixels[cell];
+        }
+        if(!store(j,0))msg=1;
+    }
+    count=0;
+}
+void game(word x,word y){
+    word i,j;
+    if(x>58){marks=0;hit=0;for(i=0;i<9;i++)grid[i]=0;return;}
+    i=x/19+3*(y/19);
+    if(hit || i>8 || grid[i])return;
+    grid[i]=1+(marks&1);marks++;
+    for(i=0;i<3;i++){
+        if(grid[i]==grid[i+3] && grid[i]==grid[i+6] && grid[i])hit=grid[i];
+        j=i*3;if(grid[j]==grid[j+1] && grid[j]==grid[j+2] && grid[j])hit=grid[j];
+    }
+    if(grid[4] && ((grid[0]==grid[4] && grid[4]==grid[8]) || (grid[2]==grid[4] && grid[4]==grid[6])))hit=grid[4];
+}
+void event(word c){
+    word x,y,i,j,k,v,key;
+    if(c==27){closewin();return;}
+    if(c==262){dragging=0;return;}
+    if(c==263){x=in();y=in();if(x>159 || y>119)return;
+        if(dragging && focus){
+            i=x>dx?x-dx:0;j=y>dy?y-dy:0;
+            px[focus]=i>42?42:i;py[focus]=j<11?11:j>31?31:j;
+            redraw();return;
+        }
+        if(focus!=4)return;
+    }else if(c>=32768){
+        x=(c-32768)%160;y=(c-32768)/160;
+        if(y>=109){
+            if(x<30)openapp(9);else if(x<60)openapp(5);else if(x<95)openapp(6);
+            else if(x<125)openapp(7);else openapp(8);
+            return;
+        }
+        if(x<28 && y>=15 && y<107 && (!focus || x<px[focus])){openapp(1+(y-15)/23);return;}
+        if(y<10){openapp(9);return;}
+        if(!focus || x<px[focus] || y<py[focus] || x>=px[focus]+116 || y>=py[focus]+75){
+            if(active && x>=px[active] && y>=py[active] && x<px[active]+116 && y<py[active]+75)openapp(active);
+            return;
+        }
+        if(y<py[focus]+12){
+            if(x>=px[focus]+106){closewin();return;}
+            if(x>=px[focus]+94){i=active;active=focus;focus=i;background();if(focus)window(focus);out(65523);return;}
+            dragging=1;dx=x-px[focus];dy=y-py[focus];return;
+        }
+    }else{
+        if(focus==20){
+            if(c==8 && editorlen)editorlen--;
+            if(c>=32 && c<=126 && editorlen<100)studio[editorlen++]=c;
+            compiled=0;if(c==10)buildcode();
+        }else if(focus==22){
+            if(c==8 && contactlen)contactlen--;
+            if(c>=32 && c<=126 && contactlen<80)card[contactlen++]=c;
+            if(c==10)savecard();
+        }else if(focus==27 && c>=48 && c<=57){
+            if(c-48==seed%10)score++;else score=0;
+            seed=seed*25173+13849;
+        }else if(focus==3){
+            if((c==8 || c==127) && editlen)editlen--;
+            else if(editlen<125 && (c==10 || (c>=32 && c<=126)))notes[editlen++]=c;
+        }else if(focus==5)calculate(c);
+        else if(focus==15){
+            if(c>=48 && c<=57)vars[selected]=vars[selected]*10+c-48;
+            if(c==8)vars[selected]/=10;
+            if(c==10)selected=(selected+1)&7;
+        }else if(c=='t'){openapp(2);return;}
+        else if(c=='m'){openapp(9);return;}
+        else if(c>='1' && c<='9'){openapp(c-48);return;}
+        else return;
+        if(focus)window(focus);out(65523);return;
+    }
+    if(!focus || x<px[focus]+4 || y<py[focus]+14)return;
+    x-=px[focus]+4;y-=py[focus]+14;
+    if(x>=106 || y>=58)return;
+    if(focus==9){
+        if(y>=51){menupage=1-menupage;window(9);out(65523);return;}
+        if(menupage)openapp((x>=52?22:16)+y/9);
+        else openapp((x>=52?10:1)+y/9);
+        return;
+    }
+    if(focus>=16){otherclick(focus,x,y);return;}
+    if(focus==1){
+        if(y<9){
+            if(x<56){cwd=par[cwd];folderpage=0;}
+            else if(x<87){if(folderpage)folderpage--;}
+            else if(slots==6)folderpage++;
+        }
+        else if((y-9)/8<slots){
+            i=windows[(y-9)/8];
+            if(readable(i) && tab[i]==2){cwd=i;folderpage=0;}
+            else if(readable(i) && tab[i]==1 && length[i]<=125){
+                file=i;editlen=length[i];
+                for(j=0;j<editlen;j++)notes[j]=raw[256*i+j];
+                openapp(3);return;
+            }
+        }
+    }else if(focus==3 && y<9){
+        if(x<36){saveview(3);at(wx+22,wy,4);glyph(msg?'!':'*');out(65523);msg=0;return;}
+        if(x<70){for(i=0;i<editlen;i++)clipboard[i]=notes[i];clipboard[i]=0;}
+        else{for(i=0;clipboard[i] && editlen<125;i++)notes[editlen++]=clipboard[i];}
+    }else if(focus==4){
+        if(y<8){
+            if(x<72)pen=x/9;
+            if(x>=78){saveview(4);at(wx+100,wy,4);glyph(msg?'!':'*');msg=0;}
+        }else if(x<100){
+            i=(y-8)/2*50+x/2;pixels[i]=pen+1;if(i>=slider)slider=i+1;
+            rect(wx+(x&254),wy+(y&254),2,2,pen);
+        }
+        out(65523);return;
+    }else if(focus==5 && y>=12 && x<104){
+        i=(y-12)/11*4+x/26;
+        key=i==3?'+':i==7?'-':i==11?'*':i==12?'C':i==13?'0':i==14?'=':i==15?'/':49+i-i/4;
+        calculate(key);
+    }else if(focus==6)schedule(16);
+    else if(focus==7)game(x,y);
+    else if(focus==12){
+        if(x<35){if(month==1){month=12;year--;}else month--;}
+        else{if(month==12){month=1;year++;}else month++;}
+    }else if(focus==13 && x<104)shade=x/13;
+    else if(focus==15 && x<100 && y<44)selected=y/11*2+x/50;
+    window(focus);out(65523);
+}

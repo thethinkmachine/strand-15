@@ -18,6 +18,8 @@ A CPU built as a multi-tape Turing machine. It has registers, RAM, a stack, mult
 
 ## Try it
 
+**[Spindle 2](docs/spindle.md)** boots a shell or pixel desktop on STRAND-15. Open `site/spindle.html` locally. The same kernel has a command-line runner and a bootable x86-64 UEFI build. See the guide for build commands, tested features and limits.
+
 [The website](https://thethinkmachine.github.io/strand-15/) runs the machine in your browser, with eleven games, from 3D flights to chess, and [a lab](docs/lab.md) of 19 programs, including a learning maze, a tape filesystem and a compiler that compiles itself. You can also [write your own program there](https://thethinkmachine.github.io/strand-15/#write), watch it compile, and turn machine code back into C.
 
 It needs Python 3.10 or later, and nothing else. With a C compiler installed, the Turing machine runs much faster.

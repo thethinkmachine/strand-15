@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spindle · STRAND-15</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="spindle.css">
+</head>
+<body>
+<header class="band hero">
+<nav><a class="name" href="index.html">STRAND-15</a><div class="scroll"><a href="#tour">Try it</a><a href="index.html#lab">Program lab</a><a href="index.html#arcade">Arcade</a><a href="https://github.com/thethinkmachine/strand-15/tree/feature/strand-arcade/spindle">Source</a></div></nav>
+<div class="pick"><h1>Spindle</h1><div class="actions"><button class="button" id="os">STRAND/OS</button><button class="button plain" id="ux">STRAND/UX</button></div></div>
+</header>
+<main>
+<section class="band work">
+<div class="monitor">
+<div id="bezel" tabindex="0" aria-label="Computer screen. Click to type.">
+<canvas id="display" width="160" height="120" aria-label="STRAND/OS desktop"></canvas>
+<pre id="console" role="log"></pre>
+</div>
+<form id="send"><input id="entry" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type a shell command" aria-label="Keyboard input"><button class="button">Send</button></form>
+</div>
+<aside>
+<div class="eyebrow">SPINDLE 2 &nbsp;/&nbsp; 16 BIT</div>
+<h2 id="title">STRAND/OS</h2>
+<p id="guide"></p>
+<div class="actions"><button id="fast" class="button">Fast CPU</button><button id="tm" class="button plain">15-tape machine</button></div>
+<div id="meters"><div><b id="state">Booting</b><span id="elapsed"></span></div><div>Instructions <span id="ops">0</span></div><div>TM transitions <span id="steps">—</span></div></div>
+<div class="actions"><button class="button plain" id="pause">Pause</button><button class="button plain" id="reset">Restart</button><button class="button plain" id="full">Full screen</button></div>
+<p id="feedback" role="status"></p>
+<details open><summary>Tape drive</summary>
+<div class="actions"><button id="save" class="button plain">Export</button><button id="load" class="button plain">Mount</button><button id="back" class="button plain">Restore boot tape</button></div>
+<input type="file" hidden id="file" accept=".tap">
+<p id="storage">File changes save in this browser. Export a tape to keep a portable copy.</p>
+</details>
+<details id="labkit"><summary>Kernel workshop</summary>
+<p>Reassemble the running system from resolved assembly on STRAND-15. Use Fast CPU for this long job. Boot the result in a temporary session.</p>
+<textarea id="listing" rows="6" spellcheck="false" aria-label="Kernel assembly"></textarea>
+<div class="actions"><button class="button plain" id="make">Rebuild</button><button class="button plain" id="install" disabled>Boot result</button><button id="stock" class="button plain">Stock kernel</button></div>
+<p id="result"></p></details>
+<details><summary>Computer inside a computer</summary>
+<p>Boot the kernel inside a STRAND-15 interpreter written for STRAND-15. The outer machine uses 20-bit words. Fast CPU is recommended.</p>
+<div class="actions"><button class="button plain" id="guest">Boot guest</button><button id="leave" class="button plain">Leave guest</button></div></details>
+<details><summary>Session timeline</summary><p>Replay keyboard and pointer events from boot to any input boundary on a temporary tape.</p>
+<input id="position" type="range" min="0" max="0" value="0" aria-label="Event position">
+<div class="actions"><button class="button plain" id="rewind">Replay to event</button><output id="eventnum"></output></div></details>
+<details id="inspect"><summary>Machine monitor</summary><pre id="heads"></pre></details>
+<details><summary>Virtual cable</summary><label><input id="cable" type="checkbox"> Connect tabs on this origin</label><p>Use <code>chat hello</code> in one shell and <code>inbox</code> in another. Each tab keeps its own mounted copy. Export before changing tabs.</p></details>
+</aside>
+</section>
+<section id="tour" class="band">
+<div class="heading"><h2>Under the desktop</h2><p>Each experiment boots STRAND/UX on a fresh, temporary tape and types commands into its keyboard. Export any temporary files you want to keep before switching.</p></div>
+<div class="actions"><button class="button" id="scratch">Fresh scratch tape</button><button class="button plain" id="restore">Saved tape</button><button class="button plain" id="recovery">Recovery shell</button></div>
+<div class="examples"></div>
+</section>
+</main>
+<footer class="band"><a href="index.html">← STRAND-15</a> · <a href="#top">Back to top</a></footer>
+<script src="cpu.js"></script>
+<script src="spindle-data.js"></script>
+<script src="spindle.js"></script>
+</body></html>

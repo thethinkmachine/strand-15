@@ -1,0 +1,32 @@
+[hidden]{display:none!important}
+.hero{min-height:0;padding-bottom:22px}
+.pick,#meters div,#send{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.pick{flex-wrap:wrap}
+.work{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(340px,1fr);gap:clamp(20px,4vw,60px);background:var(--crimson);color:white;padding-block:36px;--b:white;--t:var(--plum)}
+#bezel{aspect-ratio:4/3;background:#170e25;display:grid;place-items:center;overflow:hidden;position:relative;border:10px solid var(--plum);border-radius:6px;box-shadow:0 5px #780b27}
+#bezel:fullscreen{aspect-ratio:auto;width:100vw;height:100vh}
+canvas{width:100%;max-height:100%;aspect-ratio:4/3;image-rendering:pixelated;object-fit:contain;touch-action:none;cursor:crosshair}
+#bezel:fullscreen canvas{width:min(100vw,133.333vh)}
+#console{position:absolute;inset:0;padding:3%;font:clamp(12px,1.22vw,18px)/1.45 var(--mono);overflow:auto;color:#ffedbd;white-space:pre-wrap;overflow-wrap:anywhere}
+#console::after{content:"▊";color:var(--marigold)}
+#send{margin-top:18px}
+#entry{background:#fff2d3;border:0;padding:12px;border-radius:4px;font:16px var(--mono);flex:1;color:var(--plum)}
+aside{display:flex;flex-direction:column;gap:14px}
+.eyebrow,#meters{font:600 14px/1.7 var(--mono)}
+#meters{background:var(--plum);border-radius:5px;padding:13px 18px;color:#fff2d3}
+#meters div:first-child{color:var(--marigold);margin-bottom:6px}
+aside p{font-size:16px}
+aside .button{padding-inline:13px}
+#feedback:empty{display:none}
+details{border-top:1px solid #ffacb0;padding-top:10px}
+summary{font-weight:bold;cursor:pointer}
+details>*:not(summary){margin-top:10px}
+#heads{font-size:12px}
+.examples{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:38px}
+article{display:flex;flex-direction:column;gap:12px}
+article pre{background:var(--code);padding:18px;flex:1;white-space:pre-wrap;overflow-wrap:anywhere}
+article button{align-self:start}
+@media(max-width:870px){.work,.examples{grid-template-columns:1fr}.work{padding-block:20px}.button{font-size:15px;padding-inline:12px}#bezel{border-width:5px}#console{font-size:clamp(11px,2.5vw,17px)}}
+
+#listing{width:100%;border:none;background:var(--plum);color:#ffedbd;padding:10px}
+#position{width:100%;accent-color:var(--marigold)}

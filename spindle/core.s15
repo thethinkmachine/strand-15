@@ -1,0 +1,177 @@
+// Spindle 2. Entry point is shared by UX, the desktop and recovery.
+#width 16
+word uid, cwd, tick, quota, fault, session, running, active, file, size, dirty;
+word cx, cy, cur, oldlen, scan, cmd, a, b, tail, last, err, count, stage, redirected, pos, row;
+word focus, gui, nextpid, start, limit, times, jlen, keys, activepage;
+word hpos, hsel, shift, pid, stream, handle, mode, edit, editlen, current, news, channel;
+word pen, dragging, dx, dy, slots, wx, wy, ww, wh, tx, ty, shade, paper, selected;
+word deskpage, ticks, score, seed, month, year, cr, dot, temp, nest, ipc, port, addr, width;
+
+word calcval, op, operand, digit, tickrate, hit, cell, marks, cursorx, cursory, screen, posx, posy, msg;
+word compacting, restore, usedheap, countusers, highwater, tmp, statid, written;
+word menupage,folderpage,pausedwin,slider;
+word tray, writing, actual, exitflag, grp;
+word line[256];
+word nm[17];
+word hist[256];
+word arg[256];
+word buf[512];
+word piped[512];
+word textbuf[256];
+word grid[64];
+word notes[256];
+word vars[26];
+word zy[16];
+word zx[16];
+word windows[16];
+word py[32];
+word px[32];
+word record[512];
+word tab[64];
+word par[64];
+word owner[64];
+word length[64];
+word flag[64];
+word stamp[64];
+word priority[16];
+word pc[16];
+word wake[16];
+word task[16];
+word ptr[16];
+word used[16];
+word user[16];
+word parent[16];
+word mail[16];
+word blocked[16];
+word job[16];
+word history[1024];
+word labels[128];
+word envvars[26];
+word link[64];
+word opened[16];
+word cursor[16];
+word names[1024];
+word page[1024];
+word image[4096];
+word raw[16384];
+word scratch[512];
+word inbox[256];
+word clipboard[256];
+word pixels[3072];
+word stack[128];
+word blocks[128];
+word heapdata[1024];
+word source[512];
+word directory[256];
+word output[512];
+word offsets[256];
+word alloc[64];
+word packets[256];
+word data[256];
+word dest[16];
+word memory[1024];
+word feed[128];
+word aliases[26];
+word settings[32];
+word jump[257];
+word pair[256];
+word bracket[256];
+word cells[256];
+word tmpchar[256];
+void main(){
+    word c,i,j,k;
+    c=in();
+    if(c==EOF)return;
+    uid=0;gui=c&1;session=1;nextpid=1;
+    tab[1]=2;cwd=1;par[1]=1;flag[1]=7;seed=15;month=1;year=2026;
+    say("SPINDLE 2  /  STRAND-15\n");
+    mount();
+    if(fault){say("Tape damaged. Read only.\n");gui=0;}
+    if(c&2){say("Recovery shell\n");gui=0;}
+    else if(!fault){
+
+        if(tab[2]==2)cwd=2;
+        if(jlen)autorun();
+    }
+    if(gui)desktop();
+    else say("STRAND/UX   type help\n");
+    while(session){
+        if(!gui){
+            if(edit)say("edit> ");else if(uid)say("$ ");else say("# ");
+        }
+        cur=0;
+        while(1){
+            c=in();
+            if(c==EOF)return;
+            if(c==260){
+                if(running)schedule(8);
+                if(!running && tray){out(65532);tray=0;}
+                continue;
+            }
+            if(c==261){
+                news=0;
+                while(1){k=in();if(k==EOF)return;if(!k)break;if(news<255)inbox[news++]=k;}
+                inbox[news]=0;continue;
+            }
+            if(gui){event(c);break;}
+            if(c==13 || c==10){
+                out(10);line[cur]=0;
+                if(edit){editline();break;}
+                if(!cur)break;
+                for(i=0;i<=cur;i++)hist[i]=line[i];
+                execute();last=err;
+                if(running)schedule(4);
+                if(running && !tray){out(65531);tray=1;}
+                if(!running && tray){out(65532);tray=0;}
+                break;
+            }
+            if(c==8 || c==127){if(cur){cur--;out(8);}continue;}
+            if(c==256){
+                while(cur){out(8);cur--;}
+                while(cur<255 && hist[cur]){line[cur]=hist[cur];out(line[cur]);cur++;}
+                continue;
+            }
+            if(c==9){complete();continue;}
+            if(c==3){cur=0;edit=0;say("^C\n");break;}
+            if(c>=32 && c<127 && cur<255){line[cur++]=c;out(c);}
+        }
+    }
+}
+void put(word c){
+    if(count<509)buf[count++]=c;
+    else err=1;
+}
+void num(word v){
+    if(v>=10)num(v/10);
+    put('0'+v%10);
+}
+void decimal(word v){
+    if(v>=10)decimal(v/10);
+    out('0'+v%10);
+}
+word number(word p){
+    word v=0;
+    while(line[p]>='0' && line[p]<='9'){v=v*10+line[p]-48;p++;}
+    return v;
+}
+word hash(word p){
+    word h=0;
+    while(line[p]>32)h=h*33+line[p++];
+    return h;
+}
+word skip(word p){
+    while(line[p]>32)p++;
+    while(line[p]==' ')p++;
+    return p;
+}
+void setargs(){
+    scan=0;
+    while(line[scan]==' ')scan++;
+    cmd=hash(scan);a=skip(scan);b=skip(a);tail=skip(b);
+    if(line[scan]>=97 && line[scan]<=122 && line[scan+1]<=32 && aliases[line[scan]-97])cmd=aliases[line[scan]-97];
+}
+void newline(){put(10);}
+void fail(){err=1;say("Error. Check arguments or permissions.\n");}
+void copyline(word from){
+    while(line[from])put(line[from++]);
+}

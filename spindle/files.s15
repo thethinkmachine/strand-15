@@ -1,0 +1,208 @@
+// TapeFS. Each committed mutation is one self-contained inode snapshot.
+// A short header, payload, rolling checksum and commit bit precede the next zero.
+void initdisk(){
+    // Install the fixed root entries in tape order.
+    tab[2]=2;tab[3]=2;tab[4]=2;tab[5]=2;tab[6]=2;tab[7]=2;tab[8]=2;tab[9]=2;tab[10]=2;
+    par[2]=1;par[3]=1;par[4]=1;par[5]=1;par[6]=1;par[7]=1;par[8]=1;par[9]=1;par[10]=1;
+    flag[2]=5;flag[3]=5;flag[4]=5;flag[5]=5;flag[6]=5;flag[7]=5;flag[8]=5;flag[9]=5;flag[10]=5;
+    names[32]=104;names[33]=111;names[34]=109;names[35]=101;
+    names[48]=98;names[49]=105;names[50]=110;
+    names[64]=101;names[65]=116;names[66]=99;
+    names[80]=116;names[81]=109;names[82]=112;
+    names[96]=98;names[97]=111;names[98]=111;names[99]=116;
+    names[112]=100;names[113]=101;names[114]=118;
+    names[128]=117;names[129]=115;names[130]=114;
+    names[144]=118;names[145]=97;names[146]=114;
+    names[160]=112;names[161]=114;names[162]=111;names[163]=99;
+    flag[2]=7;flag[5]=7;
+}
+word create(word dir,word type){
+    word i=2,j=0;
+    if(fault || quota>32480 || !nm[0] || tab[dir]!=2 || (uid && owner[dir]!=uid && !(flag[dir]&2)))return 0;
+    while(i<64 && tab[i])i++;
+    if(i==64)return 0;
+    tab[i]=type;par[i]=dir;owner[i]=uid;flag[i]=5;length[i]=0;link[i]=0;
+    while(j<16){names[i*16+j]=nm[j];if(!nm[j])break;j++;}
+    return i;
+}
+word lookup(word dir){
+    word i,j;
+    for(i=2;i<64;i++)if(tab[i] && par[i]==dir){
+        for(j=0;j<16 && names[i*16+j]==nm[j];j++)if(!nm[j])return i;
+    }
+    return 0;
+}
+// Resolve an absolute or relative path, optionally creating its final component.
+word path(word p,word type){
+    word dir=cwd,i,index,depth=0;
+    if(line[p]<=32)return 0;
+    if(line[p]=='/')dir=1;
+    while(line[p]>32){
+        while(line[p]=='/')p++;
+        if(line[p]<=32)break;
+        if(tab[dir]!=2)return 0;
+        i=0;
+        while(line[p]>32 && line[p]!='/'){
+            if(i>=15)return 0;
+            nm[i++]=line[p++];
+        }
+        nm[i]=0;
+        if(nm[0]=='.' && !nm[1])continue;
+        if(nm[0]=='.' && nm[1]=='.' && !nm[2]){dir=par[dir];continue;}
+        index=lookup(dir);
+        if(!index && type && type!=4 && line[p]<=32)return create(dir,type);
+        if(!index)return 0;
+        if(tab[index]==3 && (line[p]>32 || type!=4))index=link[index];
+        if(!index || !tab[index])return 0;
+        dir=index;
+        depth++;if(depth>63)return 0;
+    }
+    return dir;
+}
+word readable(word id){
+    return id && tab[id] && (!uid || owner[id]==uid || (flag[id]&4));
+}
+word writable(word id){
+    return !fault && id && tab[id] && (!uid || owner[id]==uid || (flag[id]&2));
+}
+void fname(word id){
+    word i;
+    for(i=0;i<16 && names[id*16+i];i++)put(names[id*16+i]);
+}
+void fullpath(word id){
+    if(id>1){fullpath(par[id]);if(par[id]!=1)put('/');fname(id);}
+    else put('/');
+}
+void commit(word id){
+    word i,n=8,v,s=0;
+    if(fault || id<11 || id>=64)return;
+    // Charge a whole byte for the start and commit bits, conservatively.
+    if(quota>32480){fault=1;err=1;say("Tape full. Restart and compact.\n");return;}
+    record[0]=id;record[1]=par[id];record[2]=tab[id];record[3]=owner[id];
+    record[4]=flag[id];record[5]=link[id];record[6]=length[id];record[7]=0;
+    for(i=0;i<15 && names[id*16+i];i++)record[n++]=names[id*16+i];
+    record[7]=n-8;
+    for(i=0;i<length[id];i++)record[n++]=raw[id*256+i];
+    tape_put(1);tape_right();
+    for(i=0;i<n;i++){
+        v=record[i];s=(s*33+v)&255;
+        // WRITEBYTE
+    }
+    v=s;
+    // WRITEBYTE
+    tape_put(1);tape_right();tape_put(0);
+    quota+=n+2;jlen++;stamp[id]=jlen;
+    if(!compacting)out(65520);
+}
+void mount(){
+    word i,id=0,n,v,s,j;
+    initdisk();
+    while(tape_get()){
+        tape_right();s=0;n=8;
+        for(i=0;i<=n;i++){
+            // READBYTE
+            if(i==n)break;
+            record[i]=v;s=(s*33+v)&255;
+            if(i==7){
+                if(v>15){fault=1;return;}
+                n=8+v+record[6];
+            }
+        }
+        id=record[0];
+        if(quota+n+2>32768 || v!=s || !tape_get() || id<11 || id>=64 || record[1]<1 || record[1]>=64 ||
+           record[2]>3 || record[5]>=64 || !record[7]){fault=1;return;}
+        tape_right();
+        // Reject a cycle or an invalid parent before mutating the valid prefix.
+        if(record[2]){
+            j=record[1];
+            for(i=0;i<64 && j!=1;i++){
+                if(j==id || tab[j]!=2){fault=1;return;}
+                j=par[j];
+            }
+            if(j!=1){fault=1;return;}
+        }
+        par[id]=record[1];tab[id]=record[2];owner[id]=record[3];flag[id]=record[4];
+        link[id]=record[5];length[id]=record[6];quota+=n+2;jlen++;stamp[id]=jlen;
+        for(j=0;j<record[7];j++)names[id*16+j]=record[8+j];
+        names[id*16+j]=0;
+        for(j=0;j<length[id];j++)raw[id*256+j]=record[8+record[7]+j];
+    }
+    if(!jlen)return;
+    for(i=11;i<64;i++)if(tab[i]){
+        id=i;
+        for(j=0;j<64 && id>1;j++){id=par[id];if(tab[id]!=2){fault=1;return;}}
+        if(id!=1){fault=1;return;}
+    }
+}
+word store(word id,word append){
+    word i,n;
+    if(!writable(id) || tab[id]!=1 || err)return 0;
+    n=append?length[id]:0;
+    if(n+count>255 || quota>32480)return 0;
+    for(i=0;i<count;i++)raw[id*256+n+i]=buf[i]&255;
+    length[id]=n+count;
+    commit(id);return !fault;
+}
+void readfile(word id){
+    word i;
+    if(!readable(id) || tab[id]!=1){fail();return;}
+    for(i=0;i<length[id];i++)put(raw[id*256+i]);
+}
+void directorylist(word dir,word deep,word level){
+    word i,j;
+    if(!readable(dir) || tab[dir]!=2 || level>=24){fail();return;}
+    for(i=2;i<64;i++)if(tab[i] && par[i]==dir){
+        if(deep){
+            for(j=0;j<level;j++)put(' ');
+        }
+        fname(i);
+        if(tab[i]==2)put('/');
+        if(tab[i]==3)put('@');
+        if(deep || cmd==KEY("ll")){
+            put(' ');num(length[i]);newline();
+            if(deep && tab[i]==2)directorylist(i,1,level+1);
+        }else put(' ');
+    }
+    if(!deep && cmd!=KEY("ll"))newline();
+}
+void removefile(word id){
+    word j;
+    if(id<=10 || !writable(id) || id==cwd || quota>32480){fail();return;}
+    for(j=1;j<16;j++)if(opened[j]==id || task[j]==id){fail();return;}
+    for(j=2;j<64;j++)if(tab[j] && (par[j]==id || link[j]==id)){fail();return;}
+    tab[id]=0;length[id]=0;commit(id);
+}
+void complete(){
+    word i,j,n=cur,p;
+    while(n && line[n-1]!=' ')n--;
+    for(i=2;i<64;i++)if(tab[i] && par[i]==cwd){
+        p=i*16;
+        for(j=n;j<cur && j-n<15 && names[p+j-n]==line[j];j++){}
+        if(j==cur && j-n<16){
+            while(cur<255 && names[p+cur-n]){out(names[p+cur-n]);line[cur]=names[p+cur-n];cur++;}
+            return;
+        }
+    }
+}
+
+// Compact from the validated inode cache. The device sees a single commit
+// after the last record. A read-only recovery mount keeps the valid prefix.
+void compact(){
+    word i;
+    if(uid || running){fail();return;}
+    while(!tape_left()){}
+    tape_put(0);compacting=1;jlen=0;fault=0;quota=0;
+    // Directories must precede their children even when inode numbers were reused.
+    for(i=11;i<64;i++)stamp[i]=0;
+    compactdir(1);
+    for(i=11;i<64;i++)if(tab[i] && !stamp[i]){fault=1;compacting=0;return;}
+    compacting=0;out(65520);say("Tape compacted\n");
+}
+
+void compactdir(word parentid){
+    word child;
+    for(child=2;child<64;child++)if(tab[child] && par[child]==parentid){
+        if(child>=11)commit(child);
+        if(tab[child]==2)compactdir(child);
+    }
+}
