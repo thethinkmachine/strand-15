@@ -101,6 +101,7 @@ word opcheck(word c){
 }
 void loadapp(word id,word show){
     word i,c,v,n=length[id],d=0,s=id*256;
+    if(n>=3 && raw[s+1]==51 && raw[s+2]==88){run3(id,show);return;}
     if(!readable(id) || tab[id]!=1 || !(flag[id]&1) || n<6 || n%3 || raw[s]!='S' || raw[s+1]!='1' ||
        raw[s+2]!='X' || raw[s+n-3]!='R'){fail();return;}
     for(i=3;i<n;i+=3){
@@ -142,11 +143,18 @@ void tool(){
     word id=path(a,0),target;
     if(tab[id]!=1 || !readable(id)){fail();return;}
     if(cmd==KEY("exec") || cmd==KEY("disasm")){loadapp(id,cmd==KEY("disasm"));return;}
-    if(cmd==KEY("as"))assemblefile(id);
+    if(cmd==KEY("app"))appcc(id);
+    else if(cmd==KEY("as"))assemblefile(id);
     else if(raw[256*id]=='i' || raw[256*id]=='w')tinycc(id);
     else compile(id);
-    if(err){count=0;say("Compile error\n");return;}
+    if(err){
+        count=0;say("Compile error");
+        if(cmd==KEY("app")){say(" near byte ");num(diag);newline();}else text(10);
+        return;
+    }
     target=path(b,1);
-    if(!target || !store(target,0))fail();else say("S15X saved\n");
+    if(!target || !store(target,0))fail();
+    else if(cmd==KEY("app")){if(visual)say("W3X saved\n");else say("S3X saved\n");}
+    else say("S15X saved\n");
     count=0;
 }

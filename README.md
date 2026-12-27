@@ -20,7 +20,7 @@ A CPU built as a multi-tape Turing machine. It has registers, RAM, a stack, mult
 
 [The website](https://thethinkmachine.github.io/strand-15/) runs the machine in your browser, with twelve games, from an open city to chess, and [a lab](docs/lab.md) of 19 programs, including a learning maze, a tape filesystem and a compiler that compiles itself. You can also [write your own program there](https://thethinkmachine.github.io/strand-15/#write), watch it compile, and turn machine code back into C.
 
-It also boots an operating system. [Spindle 2](docs/spindle.md) has [a desktop and a shell](https://thethinkmachine.github.io/strand-15/#os), and builds into a disk image for a virtual PC.
+It also boots an operating system. [Spindle 3](docs/spindle.md) has [a desktop and a shell](https://thethinkmachine.github.io/strand-15/#os), and builds into a disk image for a virtual PC.
 
 It needs Python 3.10 or later, and nothing else. With a C compiler installed, the Turing machine runs much faster.
 
@@ -125,7 +125,7 @@ There is still room for improvement, and I probably won't stop until it can run 
 - [The instruction set](docs/instructions.md)
 - [The language](docs/language.md)
 - [The screen and the keyboard](docs/screen.md): how a program draws, and what it is given when a key is pressed
-- [Spindle 2](docs/spindle.md): the operating system, its limits, and how to build it
+- [Spindle 3](docs/spindle.md): the operating system, its limits, and how to build it
 
 ## Work on it
 

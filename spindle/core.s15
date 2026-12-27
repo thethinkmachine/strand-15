@@ -1,7 +1,7 @@
-// Spindle 2. Entry point is shared by UX, the desktop and recovery.
+// Spindle 3. Entry point is shared by UX, the desktop and recovery.
 #width 16
-word host, live, step, was, mx, my, held, arrow, typing, low, wet, drawn, stale, nx, ny, tg, tx, ty;
-word uid, cwd, tick, quota, fault, session, running, active, file, size, dirty;
+word host, live, step, was, mx, my, held, arrow, typing, zmin, wet, drawn, stale, nx, ny, tg, tx, ty;
+word uid, cwd, tick, quota, fault, session, running, zcount, file, size, dirty;
 word cx, cy, cur, oldlen, scan, cmd, a, b, tail, last, err, count, stage, redirected, pos, row;
 word focus, gui, nextpid, start, limit, times, jlen, keys, activepage;
 word hpos, hsel, shift, pid, stream, handle, mode, edit, editlen, current, news, channel;
@@ -10,11 +10,11 @@ word deskpage, ticks, score, seed, month, year, cr, dot, temp, nest, ipc, port, 
 
 word calcval, op, operand, digit, tickrate, hit, cell, marks, cursorx, cursory, screen, posx, posy, msg;
 word compacting, restore, usedheap, countusers, highwater, tmp, statid, written;
-// Every read walks along the memory tape from its start, so what is read often comes first
+// layout.py places frequently accessed words near the stack.
 word notelen,editorlen,contactlen,compiled,contact,hour,minute,second,day;
 word jumpboard,centerx,centery,zoom,curve,srcfile,binfile,accresult,stepsong,trackpos,mel;
 word menupage,folderpage,pausedwin,slider;
-word tray, writing, actual, exitflag, grp;
+word idlejobs, tray, writing, actual, exitflag, grp;
 word line[256];
 word nm[17];
 word hist[256];
@@ -23,7 +23,9 @@ word buf[512];
 word piped[512];
 word textbuf[256];
 word grid[64];
-word notes[256];
+word notes[125];
+word noteslot, notetop, noteused, noteinit, notereset;
+word noteoffset[125];
 word studio[128];
 word card[96];
 word track[16];
@@ -31,8 +33,9 @@ word vars[26];
 word zy[16];
 word zx[16];
 word windows[16];
-word py[32];
-word px[32];
+word zorder[44];
+word py[44];
+word px[44];
 word record[512];
 word tab[64];
 word par[64];
@@ -52,6 +55,8 @@ word mail[16];
 word blocked[16];
 word job[16];
 word pixels[1250];
+word occupied[125];
+word dotbits[10];
 word history[1024];
 word labels[128];
 word envvars[26];
@@ -97,7 +102,7 @@ void main(){
     if(!host)c=1;
     uid=0;gui=c&1;session=1;nextpid=1;
     tab[1]=2;cwd=1;par[1]=1;flag[1]=7;seed=15;day=1;month=1;year=2026;
-    say("SPINDLE 2  /  STRAND-15\n");
+    say("SPINDLE 3  /  STRAND-15\n");
     mount();
     if(fault){say("Tape damaged. Read only.\n");gui=0;}
     if(c&2){say("Recovery shell\n");gui=0;}
@@ -112,15 +117,15 @@ void main(){
         if(!gui){
             if(edit)say("edit> ");else if(uid)say("$ ");else say("# ");
         }
-        cur=0;
+        cur=0;hsel=oldlen;
         while(1){
             // Once something was shown, text is only seen at the next show
             if(live && !gui)out(0);
             c=in();
             if(c==EOF)return;
             if(!c){
-                if(step || !running){step=0;was=0;tempo();}
-                else{schedule(8);if(!running){tray=0;tempo();}out(0);}
+                if(step || running==residents){step=0;was=0;tempo();}
+                else{schedule(8);if(running==residents || idlejobs){tray=0;tempo();}out(0);}
                 continue;
             }
             if(c==1000){
@@ -138,18 +143,13 @@ void main(){
                 text(10);line[cur]=0;
                 if(edit){editline();break;}
                 if(!cur)break;
-                for(i=0;i<=cur;i++)hist[i]=line[i];
                 execute();last=err;
-                if(running)schedule(4);
-                if(tray!=(running?1:0)){tray=running?1:0;if(tray)live=1;tempo();}
+                if(running>residents)schedule(4);
+                if(tray!=(running>residents && !idlejobs?1:0)){tray=running>residents && !idlejobs?1:0;if(tray)live=1;tempo();}
                 break;
             }
             if(c==127){if(cur){cur--;text(8);}continue;}
-            if(c==4){
-                while(cur){text(8);cur--;}
-                while(cur<255 && hist[cur]){line[cur]=hist[cur];text(line[cur]);cur++;}
-                continue;
-            }
+            if(c==4 || c==8){recall(c);continue;}
             if(c==129){complete();continue;}
             if(c==128){cur=0;edit=0;say("^C\n");break;}
             if(c==16)c=' ';
@@ -158,7 +158,7 @@ void main(){
     }
 }
 // How long the keyboard waits before it says that nothing is pressed
-void tempo(){out(16);out(1);out(step?40:running?300:0);}
+void tempo(){out(16);out(1);out(step?40:running>residents && !idlejobs?300:0);}
 // The longer an arrow is held, the faster the pointer goes
 void steer(word c){
     word x,y;
@@ -181,11 +181,9 @@ void steer(word c){
 }
 // A letter at the end of a text is drawn on the picture alone. The window is made again
 // when something else needs it.
-void letter(word c,word mark){
+void letter(word c){
     at(px[focus]+4+nx*5,py[focus]+24+ny,1);
-    if(mark)rect(tx,ty,1,6,1);
     out(2);out(1);glyph(c);
-    if(mark)rect(tx,ty,1,6,4);
     out(0);nx++;stale=1;
 }
 void event(word c){
@@ -202,32 +200,30 @@ void event(word c){
     }
     if(dragging==2)press();
     dragging=0;
-    if(c==128){closewin();return;}
+    if(c==128){dismiss(0);return;}
+    if(c==129){cyclewin();return;}
+    if(focus>=28){appinput(c,0,0);return;}
     if(c==127)c=8;
     if(box)typing=1;
     if(focus==20){
         if(c==8 && editorlen)editorlen--;
         if(c>=32 && c<=126 && editorlen<100){
             studio[editorlen++]=c;
-            if(nx && nx<20 && !compiled){letter(c,0);return;}
+            if(nx && nx<20 && !compiled){letter(c);return;}
         }
         compiled=0;if(c==10)buildcode();
     }else if(focus==22){
         if(c==8 && contactlen)contactlen--;
         if(c>=32 && c<=126 && contactlen<80){
             card[contactlen++]=c;
-            if(nx && nx<20){ny+=2;letter(c,0);ny-=2;return;}
+            if(nx && nx<20){ny+=2;letter(c);ny-=2;return;}
         }
         if(c==10)savecard();
     }else if(focus==27 && c>=48 && c<=57){
         if(c-48==seed%10)score++;else score=0;
         seed=seed*25173+13849;
     }else if(focus==3){
-        if(c==8 && notelen)notelen--;
-        else if(notelen<125 && (c==10 || (c>=32 && c<=126))){
-            notes[notelen++]=c;
-            if(c!=10 && nx && nx<20){letter(c,1);return;}
-        }
+        notekey(c);frame();return;
     }else if(focus==5)calculate(c);
     else if(focus==15){
         if(c>=48 && c<=57)vars[selected]=vars[selected]*10+c-48;
@@ -235,7 +231,7 @@ void event(word c){
         if(c==10)selected=(selected+1)&7;
     }else if(c=='t'){openapp(2);return;}
     else if(c=='m'){openapp(9);return;}
-    else if(c=='x'){closewin();return;}
+    else if(c=='x'){dismiss(0);return;}
     else if(c>='1' && c<='9'){openapp(c-48);return;}
     else return;
     if(focus)window(focus);frame();
@@ -243,10 +239,13 @@ void event(word c){
 // Puts the picture together from the shapes. This, steer and event are near ROM
 // zero, because every key calls them.
 void frame(){
+    word i,id;
     if(wet){patch(wet-1);wet=0;}
     if(stale)window(focus);
     PLACE(128,0,0);
-    if(active && active!=focus && !low)PLACE(130+active,px[active],py[active]);
+    for(i=zmin;i<zcount;i++){
+        id=zorder[i];PLACE(130+id,px[id],py[id]);
+    }
     if(focus)PLACE(130+focus,px[focus],py[focus]);
     if(arrow)PLACE(129,mx,my);
     out(0);

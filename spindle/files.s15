@@ -1,6 +1,7 @@
 // TapeFS. Each committed mutation is one self-contained inode snapshot.
 // A short header, payload, rolling checksum and commit bit precede the next zero.
 void initdisk(){
+    highwater=10;
     // Install the fixed root entries in tape order.
     tab[2]=2;tab[3]=2;tab[4]=2;tab[5]=2;tab[6]=2;tab[7]=2;tab[8]=2;tab[9]=2;tab[10]=2;
     par[2]=1;par[3]=1;par[4]=1;par[5]=1;par[6]=1;par[7]=1;par[8]=1;par[9]=1;par[10]=1;
@@ -19,15 +20,19 @@ void initdisk(){
 word create(word dir,word type){
     word i=2,j=0;
     if(fault || quota>32480 || !nm[0] || tab[dir]!=2 || (uid && owner[dir]!=uid && !(flag[dir]&2)))return 0;
-    while(i<64 && tab[i])i++;
+    i=11;
+    while(i<=highwater && (tab[i] || (flag[i]&128)))i++;
+    if(i==64){i=11;while(i<64 && tab[i])i++;}
     if(i==64)return 0;
+    if(i>highwater)highwater=i;
     tab[i]=type;par[i]=dir;owner[i]=uid;flag[i]=5;length[i]=0;link[i]=0;
     while(j<16){names[i*16+j]=nm[j];if(!nm[j])break;j++;}
     return i;
 }
 word lookup(word dir){
     word i,j;
-    for(i=2;i<64;i++)if(tab[i] && par[i]==dir){
+    if(dir!=1 && highwater==10)return 0;
+    for(i=2;i<=highwater;i++)if(tab[i] && par[i]==dir){
         for(j=0;j<16 && names[i*16+j]==nm[j];j++)if(!nm[j])return i;
     }
     return 0;
@@ -126,6 +131,7 @@ void mount(){
             }
             if(j!=1){fault=1;return;}
         }
+        if(id>highwater)highwater=id;
         par[id]=record[1];tab[id]=record[2];owner[id]=record[3];flag[id]=record[4];
         link[id]=record[5];length[id]=record[6];quota+=n+2;jlen++;stamp[id]=jlen;
         for(j=0;j<record[7];j++)names[id*16+j]=record[8+j];
@@ -133,7 +139,7 @@ void mount(){
         for(j=0;j<length[id];j++)raw[id*256+j]=record[8+record[7]+j];
     }
     if(!jlen)return;
-    for(i=11;i<64;i++)if(tab[i]){
+    for(i=11;i<=highwater;i++)if(tab[i]){
         id=i;
         for(j=0;j<64 && id>1;j++){id=par[id];if(tab[id]!=2){fault=1;return;}}
         if(id!=1){fault=1;return;}
@@ -156,7 +162,7 @@ void readfile(word id){
 void directorylist(word dir,word deep,word level){
     word i,j;
     if(!readable(dir) || tab[dir]!=2 || level>=24){fail();return;}
-    for(i=2;i<64;i++)if(tab[i] && par[i]==dir){
+    for(i=2;i<=highwater;i++)if(tab[i] && par[i]==dir){
         if(deep){
             for(j=0;j<level;j++)put(' ');
         }
@@ -174,16 +180,17 @@ void removefile(word id){
     word j;
     if(id<=10 || !writable(id) || id==cwd || quota>32480){fail();return;}
     for(j=1;j<16;j++)if(opened[j]==id || task[j]==id){fail();return;}
-    for(j=2;j<64;j++)if(tab[j] && (par[j]==id || link[j]==id)){fail();return;}
+    for(j=2;j<=highwater;j++)if(tab[j] && (par[j]==id || link[j]==id)){fail();return;}
     if(file==id)file=0;
     if(srcfile==id)srcfile=0;
     if(binfile==id)binfile=0;
-    tab[id]=0;length[id]=0;commit(id);
+    if(tab[id]==1)flag[id]|=128;else length[id]=0;
+    tab[id]=0;commit(id);
 }
 void complete(){
     word i,j,n=cur,p;
     while(n && line[n-1]!=' ')n--;
-    for(i=2;i<64;i++)if(tab[i] && par[i]==cwd){
+    for(i=2;i<=highwater;i++)if(tab[i] && par[i]==cwd){
         p=i*16;
         for(j=n;j<cur && j-n<15 && names[p+j-n]==line[j];j++){}
         if(j==cur && j-n<16){
@@ -201,15 +208,15 @@ void compact(){
     while(!tape_left()){}
     tape_put(0);compacting=1;jlen=0;fault=0;quota=0;
     // Directories must precede their children even when inode numbers were reused.
-    for(i=11;i<64;i++)stamp[i]=0;
+    for(i=11;i<=highwater;i++){stamp[i]=0;if(!tab[i])flag[i]=0;}
     compactdir(1);
-    for(i=11;i<64;i++)if(tab[i] && !stamp[i]){fault=1;compacting=0;return;}
+    for(i=11;i<=highwater;i++)if(tab[i] && !stamp[i]){fault=1;compacting=0;return;}
     compacting=0;DEVICE(1000);say("Tape compacted\n");
 }
 
 void compactdir(word parentid){
     word child;
-    for(child=2;child<64;child++)if(tab[child] && par[child]==parentid){
+    for(child=2;child<=highwater;child++)if(tab[child] && par[child]==parentid){
         if(child>=11)commit(child);
         if(tab[child]==2)compactdir(child);
     }

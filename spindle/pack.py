@@ -1,16 +1,23 @@
 """Embed the ROM and generated WebAssembly in the browser device page."""
 
 import base64
+import gzip
+import hashlib
 import json
 import re
 from pathlib import Path
 
+from cpu.image import text
+
 base = Path(__file__).resolve().parent
 site = base.parent / "site"
 out = base / "out"
+machine = text(screen=True).encode()
 data = {
+    "machine": base64.b64encode(gzip.compress(machine, mtime=0)).decode(),
     "guest": (out / "guest.word").read_text(),
     "source": (out / "kernel.s").read_text(),
+    "revision": hashlib.sha256((out / "kernel.word").read_bytes()).hexdigest(),
     "rom": (out / "kernel.word").read_text(),
     "wasm": base64.b64encode((out / "tm.wasm").read_bytes()).decode(),
 }

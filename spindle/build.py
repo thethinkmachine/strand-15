@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from font import LABELS, outs, shapes
+from layout import layout
 from nested import nested
 from ports import ports
 
@@ -123,6 +124,28 @@ def drawing(src):
     def colour(ink):
         return outs(2, int(ink) + 1 if ink.isdigit() else f"({ink})+1")
 
+    # Expand fixed geometry into ordinary Screen commands. All the placements
+    # still run on the guest, including on a machine with only a screen.
+    mountains = []
+    for i in range(20):
+        mountains.append(outs(2, 13, 6, 3*i, 92-2*i, 4, 16+2*i,
+                              6, 60+3*i, 52+2*i, 4, 55-2*i,
+                              2, 1, 6, 158-3*i, 58+2*i, 3, 50-2*i))
+    src = src.replace("// MOUNTAINS", "".join(mountains))
+    icons = []
+    for i, (symbol, name, bg) in enumerate([("FS", "FILES", 3), (">_", "SHELL", 0), ("AB", "NOTES", 6), ("*+", "PAINT", 4)]):
+        y = 16 + i * 23
+        icons.append(f'rect(9,{y+2},15,12,0);rect(8,{y},15,12,1);rect(9,{y+1},13,10,{bg});'
+                     f'at(11,{y+3},{int(i==1)});LABEL("{symbol}");at(4,{y+15},1);LABEL("{name}");')
+    src = src.replace("// ICONS", "".join(icons))
+    keypad = []
+    for i, symbol in enumerate("123+456-789*C0=/"):
+        x, y = 4 + i % 4 * 26, 26 + i // 4 * 11
+        keypad.append(outs(2, 3 if i % 4 == 3 else 8, 6, x, y, 24, 10, 2, 1, 12, ord(symbol), x + 10, y + 2, 0))
+    src = src.replace("// KEYPAD", "".join(keypad))
+    src = src.replace("// CANVAS", "".join(outs(12, 500 + i, 4 + i % 5 * 20, 22 + i // 5 * 2, 0) for i in range(125)))
+    src = src.replace("// NOTE SLOTS", "".join(outs(12, 650 + i, 0, 0, 0) for i in range(125)))
+
     # The inside of a window starts at 4, 14 of its shape
     src = re.sub(r"\bwx\b", "4", src)
     src = re.sub(r"\bwy\b", "14", src)
@@ -144,7 +167,8 @@ def drawing(src):
 def prepare():
     src = "\n".join(
         (BASE / (name + ".s15")).read_text()
-        for name in ["core", "files", "tasks", "tools", "shell", "desk", "assembler", "cmini", "extra", "apps", "packages"]
+        for name in ["core", "files", "tasks", "tools", "shell", "desk", "assembler", "cmini",
+                     "extra", "apps", "packages", "appcc", "process", "control"]
     )
     src += "\n" + ports(BASE)
     variables = re.findall(r"^word [^;()\n]+;$", src, flags=re.M)
@@ -169,8 +193,7 @@ def generate():
     src = prepare()
     (OUT / "kernel.c").write_text(src)
     asm = compile_source(src)
-    # Locals belong near the hot globals, before the large cold buffers.
-    asm = asm.replace(".var FRAMES\n", "").replace(".array g_line ", ".array FRAMES 384\n.array g_line ")
+    asm = layout(asm)
     asm = re.sub(r" +ADY #(FRAME|BACK)_(\w+)\n", lambda m: "" if f".equ {m[1]}_{m[2]} 0\n" in asm else m[0], asm)
     (OUT / "kernel.asm").write_text(asm)
     p = assemble(asm)

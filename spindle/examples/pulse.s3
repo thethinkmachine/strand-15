@@ -1,0 +1,1 @@
+int main(){int x=60;int k=0;while(1){clear(0);box(5,5,96,48,8);box(11,33,84,9,0);box(11,33,x,9,3);box(11+x,30,3,15,2);number(12,15,x,1);number(76,15,k,6);k=wait();x=mousex()*84/105;}return 0;}

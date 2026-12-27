@@ -189,3 +189,104 @@ for (let i = 0; i < 40 && os.screen.pace; i++) os.key(0);
 assert.equal(os.screen.pace, 0, "until it is done");
 assert.ok(os.screen.text.includes("8\n7\n6\n"));
 console.log("With nothing but a screen and a keyboard everything works");
+
+// A menu is transient. Three applications under it must all be recoverable.
+os = computer();
+os.click(NOTES);os.type("draft");
+const firstNote=os.picture();
+os.click(PAINT);os.click([60,60]);
+const firstPainting=os.picture();
+os.click([42,114]);os.type("6*7=");
+const product=os.picture();
+os.click([134,22]); // minimize Calculator
+assert.ok(os.picture().equals(firstPainting));
+os.click([140,4]); // SPINDLE restores the minimized window
+assert.ok(os.picture().equals(product));
+os.key(ESCAPE);
+assert.ok(os.picture().equals(firstPainting));
+os.key(ESCAPE);
+assert.ok(os.picture().equals(firstNote));
+os.type(" saved");os.click(SAVE);
+assert.equal(os.sh("cat memo"),"draft saved");
+console.log("Window order and unsaved work survive minimize, restore and close");
+
+os=computer();
+os.click(NOTES);
+os.type("one\ntwo\nthree\nfour\nfive\nsix");
+const sixRows=os.picture();
+const bottom=String.fromCharCode(...os.look(()=>os.type("\n")));
+assert.ok(!bottom.includes("ONE") && bottom.includes("SIX"));
+os.key(BACKSPACE);
+assert.ok(os.picture().equals(sixRows),"deleting a line break should scroll back");
+os.click([84,34]);os.click([120,34]); // copy and paste
+os.click(SAVE);
+assert.equal(os.sh("cat memo"),"one\ntwo\nthree\nfour\nfive\nsix".repeat(2));
+console.log("Notes scrolls, reverses and pastes across the viewport");
+
+os=computer([],256);
+os.type("echo one\necho two\necho draft");
+os.key(UP,UP,ENTER);
+assert.ok(os.screen.text.includes("\none\n# "));
+os.type("echo mydraft");os.key(UP,UP,DOWN,DOWN,ENTER);
+assert.ok(os.screen.text.endsWith("\nmydraft\n# "),"Down should return to the draft");
+for (let i=0;i<12;i++) os.type("echo "+String(i).padStart(2,"0")+"x".repeat(94)+"\n");
+os.key(UP,UP,ENTER);
+assert.ok(os.screen.text.endsWith("\n10"+"x".repeat(94)+"\n# "));
+console.log("History preserves the draft and wraps at command boundaries");
+
+// Build an interactive application on tape. Launch two independent copies,
+// including one through Files, then close them and reclaim both slots.
+os = computer([],256);
+os.type("write s 'int main(){int a=2;while(1){clear(a);a=wait()&15;}return 0;}'\napp s paintme\n");
+assert.ok(os.screen.text.includes("W3X saved"));
+os.type("./paintme\n");
+const firstApp = os.picture();
+os.type("f");
+assert.ok(!os.picture().equals(firstApp));
+const changedApp = os.picture();
+os.click([10,22]); os.click([52,52]); // second row
+assert.equal(os.picture().at(4*(60*160+70)),firstApp.at(4*(60*160+70)));
+os.key(ESCAPE,ESCAPE);
+assert.ok(os.picture().equals(changedApp));
+os.key(ESCAPE);
+assert.match(os.sh("free"),/960/);
+console.log("Two compiled windows keep separate state and release both process slots");
+
+os = computer();
+os.click([12,114]);os.click([107,63]); // Preferences
+os.click([82,50]);os.click([55,67]); // colour 3 and Save Layout
+const preferred = reboot(os);
+assert.notEqual(preferred.picture().at(4*(28*160+36)),computer().picture().at(4*(28*160+36)));
+assert.equal(preferred.picture().at(4*(28*160+36)),os.picture().at(4*(22*160+39)));
+console.log("Saved title colour survives a cold boot");
+
+os = computer([],256);
+os.type("write draft recoverable\nstartx\n");
+os.click([10,22]);os.click([137,44]);os.click([102,35]);
+assert.match(os.sh("trash"),/draft/);
+os.click([10,22]);os.click([80,35]);os.click([72,44]);
+assert.equal(os.sh("cat draft"),"recoverable");
+console.log("Confirmed deletion and recovery in Files round-trip the payload");
+
+os = computer([],256);
+os.type("write a 1[]\nspawn a\nstartx\n");
+os.click([74,113]);os.click([62,43]);os.click([48,84]);
+assert.match(os.sh("ps"),/ S a/);
+os.click([80,84]); // single step remains paused
+assert.match(os.sh("ps"),/ S a/);
+os.click([124,84]);os.click([108,84]);
+assert.match(os.sh("free"),/960/);
+console.log("The process monitor pauses, steps and confirms termination");
+
+os = computer();
+studio(os);
+os.click([126,36]); // Clear
+const source3 = "int main(){int a=2;while(1){clear(a);a=wait()&15;}return 0;}";
+os.type(source3);
+os.click([55,35]); // Build + Run
+assert.equal(os.picture().at(4*(60*160+70)),firstApp.at(4*(60*160+70)));
+os.type("f");
+assert.equal(os.picture().at(4*(60*160+70)),changedApp.at(4*(60*160+70)));
+os.key(ESCAPE);
+assert.equal(os.sh("cat main.c"),source3);
+console.log("Code Studio compiles and opens an interactive application");

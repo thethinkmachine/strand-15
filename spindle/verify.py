@@ -8,6 +8,25 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 CASES = {
+    "app": """write src 'int main(){int i=1;int a=1;while(i<=5){a=a*i;i=i+1;}if(a==120){print(a);}else{print(2);}return a;}'
+app src demo
+./demo
+shutdown
+""",
+    "mail": """write s 'int main(){int a=73;int b=recv();print(a+b);return b;}'
+app s receive
+spawn receive
+ps
+fork 1
+swapout 1 saved
+send 2 0
+swapin saved
+ps
+send 1 4
+run 20
+ps
+shutdown
+""",
     "pipeline": """mkdir d
 echo hello | upper > d/msg
 open d/msg
@@ -84,4 +103,4 @@ if __name__ == "__main__":
             actual, fast, native = (execute(Path(directory), case, commands, mode) for mode in range(3))
             assert actual == fast, case
             assert actual[:2] == native[:2], case
-        print("All transcripts and all three pairs of disk images match.")
+        print("All transcripts and all sets of disk images match.")

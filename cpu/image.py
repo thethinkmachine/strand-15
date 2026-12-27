@@ -1,8 +1,11 @@
 """The machine as shipped: its name, its description and the tests it carries."""
+import json
+
 from . import automasm
 from .assembler import assemble
 from .blocks import build
 from .compiler import compile_source
+from .isa import INSTRUCTIONS
 
 ABOUT = """\
 A CPU built as a Turing machine with 15 tapes. Any word size: the seed's length sets it.
@@ -75,5 +78,25 @@ def rejected():
     return [("a wrong answer is caught", checked("LDA #5\nADD #6", 12)), ("pop with nothing pushed", "^f#0000#q#0#!")]
 
 
-def text():
-    return automasm.write(build(), "STRAND-15", ABOUT, tests(), rejected())
+def studio_lines():
+    """For AutomataStudio 4.1: what each tape means, the screen and the keys. Version 4.0 cannot open a file with them."""
+    yield 'show tape 1 as "Program", list split by "#", 2 to a row, skip 2, numbers in binary'
+    ops = [f'{json.dumps(i.symbol)} as {json.dumps(i.name or i.does)}' for i in INSTRUCTIONS]
+    for offset in range(0, len(ops), 8):
+        yield "show tape 1 " + ", ".join(ops[offset:offset + 8])
+    yield 'show tape 2 as "ACC", number'
+    yield 'show tape 3 as "Flags", text'
+    yield 'show tape 4 as "Operand", number'
+    yield 'show tape 5 as "RAM", words split by ",", 8 to a row'
+    yield 'show tape 7 as "X", number'
+    yield 'show tape 10 as "Screen", a drawing, numbers end ";"'
+    yield 'show tape 13 as "Y", number'
+    yield 'step to "Fetch and Decode/fetch" as "Next instruction"'
+    keys = dict(up=4, down=8, left=1, right=2, space=16, enter=32, backspace=127, escape=128, tab=129, mouse=130, nothing=0)
+    keys.update((json.dumps(chr(i)), i) for i in range(33, 127) if not chr(i).isupper())
+    yield 'keys to tape 9 at "Input and Output/read", ' + ", ".join(f'{name} as "{value:b};"' for name, value in keys.items())
+
+
+def text(screen=False):
+    source = automasm.write(build(), "STRAND-15", ABOUT, tests(), rejected())
+    return source.replace("tapes 15\n", "\n".join(["tapes 15", *studio_lines(), ""]), 1) if screen else source
