@@ -1,7 +1,7 @@
 // node scripts/check_output.cjs
 // How the page reads what a program wrote: numbers, text, boards and pictures.
 const fs = require("node:fs"), vm = require("node:vm"), assert = require("node:assert/strict");
-const files = ["data", "engine", "cpu", "arcade-data", "lab-data", "output"];
+const files = ["data", "engine", "cpu", "arcade-data", "lab-data", "screen", "output"];
 const { Output, ARCADE, LAB, FastCPU, assemble } = vm.runInNewContext(
   files.map(f => fs.readFileSync(`site/${f}.js`, "utf8")).join("\n") + "\n({ Output, ARCADE, LAB, FastCPU, assemble })");
 
@@ -41,9 +41,14 @@ function run(assembly, input, waits) {
   cpu.run(1e8);
   return written(cpu.output);
 }
-const snake = run(ARCADE["snake.c"].assembly, [0, 0, 1], true), size = [16, 12, 7];
-assert.equal(snake.frames("picture", size), 4);
-assert.equal(snake.frame("picture", size, 3).length, 16 * 12 + 7);
+const maze = run(ARCADE["maze.c"].assembly, [0, 1, 1, 1], true), size = [40, 32, 6];
+assert.equal(maze.frames("picture", size), 4);
+assert.equal(maze.frame("picture", size, 3).length, 40 * 32 + 6);
+// Commands for the screen of docs/screen.md
+const snake = run(ARCADE["snake.c"].assembly, [0, 0, 4], true);
+assert.equal(snake.guess(null), "screen");
+assert.equal(snake.frames("screen"), 4);
+assert.deepEqual([snake.frame("screen", null, 3).picture.w, snake.frame("screen", null, 3).text], [256, "Score 0  Best 0  Level 1"]);
 assert.equal(run(ARCADE["rogue.c"].assembly, "dd", true).guess(null), "tiles");
 for (const [name, kind] of [["sand", "tiles"], ["mandel", "tiles"], ["ecosystem", "tiles"], ["eliza", "text"], ["sat", "text"], ["kernel", "text"],
   ["poly", "text"], ["markov", "text"]]) {

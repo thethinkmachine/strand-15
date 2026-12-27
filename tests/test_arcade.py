@@ -68,13 +68,44 @@ def test_marble_jump():
     assert min(heights) < heights[0] - 5 and heights[-1] == heights[0]
 
 
+def pictures(output):
+    """What a game drew with boxes, by the commands of docs/screen.md: the colour of each square of 16 pixels, the text and the pace."""
+    numbers, squares, inside, text, pace, colour, shown = [int(n, 2) for n in output.split(";") if n], {}, False, "", 0, 2, []
+    while numbers:
+        command = numbers.pop(0)
+        count = numbers.pop(0) if command > 13 else [0, 2, 1, 4, 0, 2, 4, 4, 3, 3, 3, 0, 4, 2][command]
+        more, numbers = numbers[:count], numbers[count:]
+        assert len(more) == count and command in (0, 1, 2, 3, 6, 10, 11, 12, 15, 16)
+        if command == 0:
+            shown.append((dict(squares), text, pace))
+        elif command == 2:
+            colour, = more
+        elif command == 6 and not inside:
+            squares[more[1] + more[0] // 16] = colour
+        elif command in (10, 11):
+            inside = command == 10
+        elif command == 12:                                     # two rows of the empty floor
+            squares = {n: c for n, c in squares.items() if not more[2] <= n < more[2] + 32}
+        elif command == 15:
+            text = (text + "".join(map(chr, more))).split("\f")[-1]
+        elif command == 16:
+            pace, = more
+    return shown
+
+
 def test_snake():
-    turns = frames("snake", [4] + [0]*10 + [1, 5], 199)
-    assert turns[1][-3] == 2  # no reversing
-    assert turns[5][192:197] == [1, 1, 1, 0, 2]  # ate one fruit
-    assert turns[11][195] == 1  # wall
-    assert turns[12] == turns[11]  # the game is over
-    assert turns[13][192:196] == [0, 1, 1, 0]  # a new game keeps the best score
+    keys = [1] + [0]*10 + [4, 32]
+    state = emulate(load(str(ROOT / "programs/snake.c")).word(keys))
+    turns = pictures(state.output)
+    assert state.status == "halted" and len(turns) == 14
+    skin, stripe, head, fruit, crash = 16, 32, 48, 64, 112
+    assert turns[0] == ({82: skin, 83: skin, 84: skin, 85: head, 90: fruit}, "Score 0  Best 0  Level 1", 280)
+    assert turns[1][0][86] == head and turns[1][0][85] in (skin, stripe)     # no reversing
+    assert turns[5][1] == "Score 1  Best 1  Level 1"
+    assert turns[11][0][95] == crash and turns[11][2] == 0                   # the wall, and now it waits
+    assert turns[11][1].endswith("Game over. Enter starts a new game.")
+    assert turns[12] == turns[11]
+    assert turns[13] == (turns[0][0], "Score 0  Best 1  Level 1", 280)
 
 
 @pytest.mark.parametrize(("moves", "expected"), [

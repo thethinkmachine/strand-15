@@ -426,7 +426,7 @@ qemu-system-x86_64 -machine q35 -m 256M -net none \
     </div>
     <div class="side">
       <div class="fields">
-        <label for="own-writes">Show output as <select id="own-writes"><option value="auto">Whatever fits</option><option value="numbers">Numbers</option><option value="text">Text</option><option value="tiles">Tiles</option><option value="picture">Picture</option></select></label>
+        <label for="own-writes">Show output as <select id="own-writes"><option value="auto">Whatever fits</option><option value="numbers">Numbers</option><option value="text">Text</option><option value="tiles">Tiles</option><option value="picture">Picture</option><option value="screen">Screen</option></select></label>
         <div class="size" id="own-size" hidden>
           <label for="own-w">Width <input id="own-w" type="number" min="1" max="1024"></label>
           <label for="own-h">Height <input id="own-h" type="number" min="1" max="1024"></label>
@@ -623,6 +623,7 @@ void main() { out(factorial(in())); }</pre></div>
 <script src="studio.js"></script>
 <script src="app.js"></script>
 <script src="cpu.js"></script>
+<script src="screen.js"></script>
 <script src="output.js"></script>
 <script src="arcade-data.js"></script>
 <script src="arcade.js"></script>

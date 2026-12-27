@@ -10,7 +10,7 @@ The arcade is a section of [the website](../site/index.html). `#city`, `#canyon`
 - **Marble Drop** steers with left and right and jumps with up or Space. Golden tiles are worth 5, and there are three marbles.
 - **3D Maze** uses the left and right arrows to turn and the up and down arrows to walk. Collect three gems, then reach the exit. Each level is a new random maze, and N skips to another. The small map reads the walls, gems and exit from RAM.
 - **Sunrift** starts in Fast CPU mode. W, A, S and D move, Q and E turn, R and F tilt, and I and K fly vertically. Mine with M and place with P or use left and right click. Select material with 1–4. Collect three sunstones. Try 25 × 15 on the tape simulator before increasing resolution.
-- **Snake** takes one step per arrow key, or moves by itself after Play. Every fifth fruit starts a level: the pace rises, a rock lands and a bonus worth three appears for 30 turns. After a collision, N starts a new game and keeps the best score.
+- **Snake** takes one step per arrow key, or moves by itself after Play. Every fifth fruit starts a level: the pace rises, a rock lands and a bonus worth three appears for 30 turns. Enter starts a new game and keeps the best score.
 - **Drift Circuit** advances a turn per key, or keeps rolling after Play. The left and right arrows steer, and up and down change the speed. A crash costs one of four hull points. Clear 96 segments. A perfect run takes 26 turns.
 - **Lantern Deep** has three floors with goblins that pursue you, potions and gold. Walk into a goblin to strike it.
 - **Pocket chess** takes two clicks, or a move such as `e2e4`. The computer looks one move ahead. It handles check, mate, stalemate, castling, en passant, promotion and an automatic fifty-move draw. Repetition and insufficient material are not adjudicated. It starts on Fast CPU.
@@ -25,7 +25,9 @@ Fast CPU in `site/cpu.js` decodes instructions, handles the code loader, and use
 
 ## Frame format
 
-Canyon Run to Sunrift, and Snake, write one RGB565 word per pixel, row by row (the canyon, the trench and the maze go column by column), red in the high five bits. The browser expands those channels to screen colours, scales the image and adds controls, the grid or the sight. The following words complete the frame.
+Snake uses the commands and the keys of [the screen and the keyboard](screen.md), so the same machine word can be played in AutomataStudio too. The others still have formats of their own.
+
+Canyon Run to Sunrift write one RGB565 word per pixel, row by row (the canyon, the trench and the maze go column by column), red in the high five bits. The browser expands those channels to screen colours, scales the image and adds controls, the grid or the sight. The following words complete the frame.
 
 | Program | Initial input | Pixels | Following words |
 | --- | --- | --- | --- |
@@ -34,18 +36,17 @@ Canyon Run to Sunrift, and Snake, write one RGB565 word per pixel, row by row (t
 | Tunnel Rush | none | 40 × 30 | score, best, shield, level, event, over |
 | Marble Drop | none | 40 × 30 | score, best, marbles, level, event, over |
 | 3D Maze | seed | 40 × 32 | x, y, heading, gems, event, level |
-| Snake | none | 16 × 12 | score, best, level, outcome, heading, bonus time, pace in ms |
 | Sunrift | 36, seed, scale | 25 × 15, 49 × 29, 105 × 61 or 209 × 121 for scales 1–4 | x, y, z, yaw, tilt, material, collected, target, action |
 
 The first six take one number per frame, the sum of the keys held: 1 left, 2 right, 4 up, 8 down and 16 for fire or jump. 0 goes on without a key, and 32 starts a new game. The city adds 64 to get in or out, 128 to change places and 256 for focus.
 
-The other three write letters: a board, and then lines about the turn. A form feed begins a new board. The page draws the letters as a road, a cave or a chessboard. A message with no board, such as `Illegal move`, goes under the last one.
+Drift Circuit, Lantern Deep and Pocket chess write letters: a board, and then lines about the turn. A form feed begins a new board. The page draws the letters as a road, a cave or a chessboard. A message with no board, such as `Illegal move`, goes under the last one.
 
 For example, `strand15 run programs/sunrift.c --input "36 0 1 109"` prints the first frame and the result of mining. The standalone ASCII and surface packet modes are also available in the source.
 
 ## Keeping frames cheap
 
-Walking along RAM and calling functions cost the most moves, so the games avoid both. Snake's board holds the colours to draw, and each snake cell hides the way to the next in its three lowest bits, so a turn changes only a few cells. The maze lets the carry say when a ray enters a new cell, looks at the map only then, and draws each column as runs of one colour.
+Walking along RAM and calling functions cost the most moves, so the games avoid both. Snake draws only the squares that changed, about 160,000 moves a turn; sending the whole board took over a million. Each snake square on its board also holds the way to the next. The maze lets the carry say when a ray enters a new cell, looks at the map only then, and draws each column as runs of one colour.
 
 The city could not work out its picture fast enough: a first version took 14 million moves a frame. So it is made for a picture chip, like the games of the eighties, and the page is that chip. The first frame has all its pictures, as rectangles, which `scripts/draw_city.py` turns into tables, then the map and the palette. After that, a frame has only the place of the view, the 12 blocks in it, and the place, picture and colour of whatever moves, about 80 words. The page puts them together. The comment at the top of `programs/city.c` has the order. A usual frame takes about 1.5 million moves, 25 to 30 ms in Node on a laptop. Calls and long jumps cost the most there, so all that happens in every frame is in one loop at the end of the program.
 
