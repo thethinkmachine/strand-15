@@ -20,6 +20,8 @@ A CPU built as a multi-tape Turing machine. It has registers, RAM, a stack, mult
 
 [The website](https://thethinkmachine.github.io/strand-15/) runs the machine in your browser, with twelve games, from an open city to chess, and [a lab](docs/lab.md) of 19 programs, including a learning maze, a tape filesystem and a compiler that compiles itself. You can also [write your own program there](https://thethinkmachine.github.io/strand-15/#write), watch it compile, and turn machine code back into C.
 
+It also boots an operating system. [Spindle 2](docs/spindle.md) has [a desktop and a shell](https://thethinkmachine.github.io/strand-15/#os), and builds into a disk image for a virtual PC.
+
 It needs Python 3.10 or later, and nothing else. With a C compiler installed, the Turing machine runs much faster.
 
 ```sh
@@ -113,7 +115,7 @@ That became MTM-5, and then MTM-8, which had 8 tapes, 19 opcodes, 614 states and
 
 A few months later came MTM-15. The newer Claude 5.6 helped me optimise the architecture down to what is here now: 179 states and 2,044 transitions, with about a ninth as many transitions as MTM-8. It has more tapes, 15 of them, and does far more with them: 43 instructions, any word size, RAM, a stack, multiplication, and programs that can write and run other programs. By then it had outgrown a version number for a name, so I now call it STRAND-15.
 
-I am thankful to Claude 5.6, the co-author of this iteration of the CPU.
+I am thankful to Claude 5.6, the co-author of this iteration of the CPU, and to Astra 6.3, who came up with inventive ways to test it and planned the wide range of programs and games that run on it.
 
 There is still room for improvement, and I probably won't stop until it can run Doom one day, lol.
 
@@ -122,6 +124,7 @@ There is still room for improvement, and I probably won't stop until it can run 
 - [How it works](docs/design.md): the tapes, what keeps it small, and what it costs
 - [The instruction set](docs/instructions.md)
 - [The language](docs/language.md)
+- [Spindle 2](docs/spindle.md): the operating system, its limits, and how to build it
 
 ## Work on it
 

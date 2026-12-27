@@ -36,3 +36,8 @@ def test_what_the_page_asks_python():
 @pytest.mark.skipif(not shutil.which("node"), reason="JavaScript tests need Node")
 def test_showing_output():
     subprocess.run(["node", "scripts/check_output.cjs"], cwd=ROOT, check=True)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="JavaScript tests need Node")
+def test_life_does_what_the_page_says():
+    subprocess.run(["node", "scripts/check_life.cjs"], cwd=ROOT, check=True)

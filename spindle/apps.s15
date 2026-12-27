@@ -1,0 +1,271 @@
+// Applications on the second page of the desktop launcher.
+word jumpboard,centerx,centery,zoom,curve,contact,hour,minute,second;
+word notelen,srcfile,binfile,day;
+word editorlen,compiled,accresult,stepsong,trackpos,mel,contactlen;
+word studio[128];
+word track[16];
+word card[96];
+word piececodes[7];
+word menuids[12];
+void chessinit(){
+    word i;
+    order[0]=4;order[1]=2;order[2]=3;order[3]=5;order[4]=6;order[5]=3;order[6]=2;order[7]=4;
+    cost[1]=10;cost[2]=32;cost[3]=33;cost[4]=50;cost[5]=90;cost[6]=100;
+    dirs[0]=1;dirs[1]=-1;dirs[2]=16;dirs[3]=-16;dirs[4]=15;dirs[5]=-15;dirs[6]=17;dirs[7]=-17;
+    leaps[0]=14;leaps[1]=-14;leaps[2]=18;leaps[3]=-18;leaps[4]=31;leaps[5]=-31;leaps[6]=33;leaps[7]=-33;
+    piececodes[1]='P';piececodes[2]='N';piececodes[3]='B';piececodes[4]='R';piececodes[5]='Q';piececodes[6]='K';
+    for(i=0;i<128;i++){board[i]=0;moved[i]=0;}
+    for(i=0;i<8;i++){
+        board[i]=order[i];board[16+i]=1;
+        board[112+i]=8+order[i];board[96+i]=9;
+    }
+    ep=128;king[0]=4;king[8]=116;promotion=5;side=0;pick=128;ply=0;half=0;matchstate=0;
+}
+void chessview(){
+    word i,j,p,v,u,t;
+    for(i=0;i<8;i++)for(j=0;j<8;j++){
+        p=(7-i)*16+j;v=board[p];t=wy+i*7;u=wx+j*8;
+        rect(u,t,8,7,p==pick?2:(i+j)&1?14:7);
+        if(v){at(u+2,t,v&8?0:4);glyph(piececodes[v&7]);}
+    }
+    at(wx+68,wy,0);
+    if(matchstate==1){LABEL("MATE");}
+    else if(matchstate==2){LABEL("DRAW");}
+    else if(side){LABEL("DARK");}else{LABEL("RED");}
+    at(wx+68,wy+10,0);digits(ply);
+    at(wx+68,wy+25,4);LABEL("CPU");
+    at(wx+68,wy+45,4);LABEL("RESET");
+}
+void chessclick(word x,word y){
+    word p;
+    if(x>=64 && y>=40){chessinit();return;}
+    if(matchstate)return;
+    if(x>=64){
+        if(y<18 || !choose(1))return;
+        pick=bestA;p=bestB;
+    }else{
+        if(y>=56)return;p=(7-y/7)*16+x/8;
+        if(pick==128 || (board[p] && (board[p]&8)==side)){pick=p;return;}
+    }
+    if(play(pick,p,1)){
+        if(!choose(0))matchstate=attacked(king[side],8-side)?1:2;
+        else if(half>=100)matchstate=2;
+    }
+    pick=128;
+}
+void train(){
+    word i,x,y;
+    changes=0;epoch++;
+    for(i=0;i<4;i++){
+        x=i>>1;y=i&1;
+        teach(0,x,y,x|y);teach(1,x,y,1-x*y);
+        teach(2,predict(0,x,y),predict(1,x,y),x^y);
+    }
+}
+void netview(){
+    word i,x,y,h,k;
+    at(wx,wy,0);LABEL("XOR     TARGET   NET");
+    for(i=0;i<4;i++){
+        x=i>>1;y=i&1;h=predict(0,x,y);k=predict(1,x,y);
+        at(wx,wy+9+i*9,8);digits(x);digits(y);
+        at(wx+48,wy+9+i*9,0);digits(x^y);
+        at(wx+89,wy+9+i*9,4);digits(predict(2,h,k));
+    }
+    at(wx,wy+50,4);LABEL("TRAIN    EPOCH ");digits(epoch);
+}
+// Q6 fixed point, bounded at the escape radius before each multiply.
+void fractal(){
+    word i,j,x,y,a,b,ax,ay,xx,yy,xy,k;
+    for(j=0;j<24;j++)for(i=0;i<50;i++){
+        a=centerx+(i-25)*zoom;b=centery+(j-12)*zoom;x=0;y=0;
+        for(k=0;k<18;k++){
+            ax=x>=32768?-x:x;ay=y>=32768?-y:y;
+            if(ax>128 || ay>128)break;
+            xx=ax*ax;yy=ay*ay;if(xx+yy>16384)break;
+            xy=ax*ay>>5;if((x^y)>=32768)xy=-xy;
+            x=(xx>>6)-(yy>>6)+a;y=xy+b;
+        }
+        rect(wx+i*2,wy+j*2,2,2,k==18?0:8+(k&7));
+    }
+    at(wx,wy+50,4);LABEL("CLICK ZOOM    RESET");
+}
+void chart(){
+    word x,z,v,j;
+    rect(wx,wy,101,47,0);rect(wx,wy+23,101,1,8);rect(wx+50,wy,1,47,8);
+    for(x=0;x<=100;x++){
+        z=x>50?x-50:50-x;
+        if(curve==0)v=44-z*z/60;
+        else if(curve==1)v=x<50?23+z*2/5:23-z*2/5;
+        else v=z%40<20?z%40*2:80-z%40*2;
+        rect(wx+x,wy+v,1,2,2);
+    }
+    at(wx,wy+50,0);LABEL("QUAD  LINE   WAVE");
+}
+void buildcode(){
+    word i,id,k;
+    if(!srcfile){
+        NAME("main.c");
+        if(lookup(cwd)){NAME("main1.c");srcfile=unused(cwd,4);}else srcfile=create(cwd,1);
+    }
+    id=srcfile;count=0;err=0;compiled=2;
+    for(i=0;i<editorlen;i++)put(studio[i]);
+    if(!store(id,0))return;
+    tinycc(id);
+    if(err){count=0;return;}
+    // The program goes to main. Only an older program may be replaced.
+    if(!s15x(binfile)){
+        NAME("main");binfile=lookup(cwd);
+        if(!binfile)binfile=create(cwd,1);
+        else if(!s15x(binfile)){NAME("main1");binfile=unused(cwd,4);}
+    }
+    k=binfile;if(!store(k,0)){count=0;return;}
+    count=0;loadapp(k,0);if(!err)compiled=1;
+    count=0;
+}
+void loadcard(){
+    word i,id;
+    NAME("card0");nm[4]=48+contact;id=lookup(cwd);contactlen=0;
+    if(tab[id]==1 && readable(id)){
+        for(i=0;i<length[id] && i<80;i++)card[contactlen++]=raw[id*256+i];
+    }
+}
+void savecard(){
+    word i,id;
+    NAME("card0");nm[4]=48+contact;id=lookup(cwd);if(!id)id=create(cwd,1);
+    count=0;for(i=0;i<contactlen;i++)put(card[i]);
+    msg=!store(id,0);count=0;
+}
+void appinit(word id){
+    word i,j;
+    if(id==16 && !promotion)chessinit();
+    if(id==18 && !zoom){centerx=-32;zoom=5;}
+    if(id==3 && !file && !notelen){
+        NAME("memo");j=lookup(2);
+        if(tab[j]==1 && readable(j) && length[j]<=125){
+            file=j;notelen=length[j];
+            for(i=0;i<notelen;i++)notes[i]=raw[j*256+i];
+        }
+    }
+    if(id==12)clockread();
+    if(id==20 && !editorlen && !srcfile){
+        NAME("main.c");j=lookup(cwd);
+        if(tab[j]==1 && readable(j) && length[j]<=100){
+            srcfile=j;editorlen=length[j];
+            for(i=0;i<editorlen;i++)studio[i]=raw[j*256+i];
+        }else{
+            // DEMOSOURCE
+        }
+    }
+    if(id==22)loadcard();
+    if(id==23)clockread();
+    if(id==14 || (id==4 && !slider)){
+        NAME("sketch");j=lookup(2);
+        if(tab[j]==1 && readable(j)){
+            for(i=0;i+1<length[j];i+=2){
+                cell=raw[j*256+i]+((raw[j*256+i+1]&15)<<8);
+                if(cell<1250){pixels[cell]=raw[j*256+i+1]>>4;if(cell>=slider)slider=cell+1;}
+            }
+        }
+    }
+}
+void clockread(){
+    out(65530);year=in();month=in();day=in();hour=in();minute=in();second=in();
+    if(month<1 || month>12)month=1;
+}
+void pad(word n){if(n<10)glyph('0');digits(n);}
+void otherpanel(word id){
+    word i,j,k,p,q;
+    if(id==16)chessview();
+    if(id==17)netview();
+    if(id==18)fractal();
+    if(id==19)chart();
+    if(id==20){
+        at(wx,wy,4);LABEL("BUILD + RUN   CLEAR");
+        for(i=0;i<editorlen;i++){
+            if(i%20==0)at(wx,wy+10+i/20*8,0);
+            glyph(studio[i]);
+        }
+        at(wx,wy+50,4);
+        if(compiled==2){LABEL("BUILD ERROR");}
+        else if(compiled==1){LABEL("ACC ");digits(accresult);}
+        else{LABEL("TYPE C SOURCE");}
+    }
+    if(id==21){
+        at(wx,wy,0);LABEL("ESC   CLOSE WINDOW");
+        at(wx,wy+10,0);LABEL("M     APP MENU");
+        at(wx,wy+20,0);LABEL("T     TERMINAL");
+        at(wx,wy+30,0);LABEL("1-9   LAUNCH APP");
+        at(wx,wy+40,0);LABEL("DRAG THE TITLE BAR");
+        at(wx,wy+50,4);LABEL("TYPE HELP IN UX");
+    }
+    if(id==22){
+        at(wx,wy,4);LABEL("<   CARD ");digits(contact);LABEL("  >  SAVE");
+        for(i=0;i<contactlen;i++){
+            if(i%20==0)at(wx,wy+12+i/20*8,0);
+            glyph(card[i]);
+        }
+        at(wx,wy+48,0);if(msg){LABEL("READ ONLY");}else{LABEL("TYPE TO EDIT");}
+    }
+    if(id==23){
+        rect(wx+5,wy+5,95,28,0);
+        at(wx+33,wy+16,2);pad(hour);LABEL(":");pad(minute);LABEL(":");pad(second);
+        at(wx+11,wy+43,4);LABEL("CLICK TO REFRESH");
+    }
+    if(id==24){
+        at(wx,wy,0);LABEL("VIRTUAL CONSOLE");
+        at(wx,wy+13,0);LABEL("STRAND ON STRAND");
+        at(wx,wy+25,0);LABEL("BROWSER DEVICE");
+        at(wx,wy+46,4);LABEL("BOOT STRAND/UX");
+    }
+    if(id==25){
+        at(wx,wy,0);LABEL("LOCAL /BIN");
+        j=0;for(i=11;i<64 && j<5;i++)if(tab[i]==1 && par[i]==3){
+            at(wx,wy+10+j*9,4);for(k=0;k<15 && names[16*i+k];k++)glyph(names[16*i+k]);
+            j++;
+        }
+        if(!j){at(wx,wy+20,4);LABEL("PKG ADD APP IN UX");}
+    }
+    if(id==26){
+        at(wx,wy,0);LABEL("USER PATTERN   PLAY");
+        for(i=0;i<16;i++){
+            rect(wx+i*6,wy+12,5,33,7);
+            if(track[i])rect(wx+i*6,wy+44-track[i]*4,5,4,4);
+        }
+        at(wx,wy+49,0);LABEL("CLICK GRID TO WRITE");
+    }
+    if(id==27){
+        at(wx,wy,4);LABEL("CHESS");
+        at(wx,wy+12,4);LABEL("THREE IN A ROW");
+        at(wx,wy+24,4);LABEL("NUMBER HUNT");
+        at(wx,wy+39,0);LABEL("MATCH ");digits(seed%10);LABEL(" WITH A KEY");
+        at(wx,wy+49,0);LABEL("SCORE ");digits(score);
+    }
+}
+void otherclick(word id,word x,word y){
+    word i,j;
+    if(id==16)chessclick(x,y);
+    if(id==17)train();
+    if(id==18){
+        if(y>=48){centerx=-32;centery=0;zoom=5;}
+        else{centerx+=(x/2-25)*zoom;centery+=(y/2-12)*zoom;if(zoom>1)zoom>>=1;}
+    }
+    if(id==19)curve=x<31?0:x<62?1:2;
+    if(id==20 && y<10){
+        if(x<65)buildcode();else{editorlen=0;compiled=0;}
+    }
+    if(id==22 && y<10){
+        if(x>75)savecard();
+        else{contact=(contact+(x<26?9:1))%10;loadcard();}
+    }
+    if(id==23)clockread();
+    if(id==24 && y>35)out(65528);
+    if(id==26){
+        if(y<12){for(i=0;i<16;i++){out(65529);out(track[i]);}}
+        else if(x<96 && y<=44){
+            j=x/6;i=(44-y)/4;
+            track[j]=track[j]==i?0:i;
+        }
+    }
+    if(id==27 && y<24){openapp(y<11?16:7);return;}
+    window(id);out(65523);
+}
