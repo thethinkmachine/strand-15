@@ -20,7 +20,7 @@ section = (site / "index.html").read_text(encoding="utf-8")
 section = section[section.index('<section id="os">') :]
 section = section[: section.index("</section>") + 10]
 section = re.sub(r' *<p class="thought">.*\n', "", section)  # there is no section above it
-names = ("cpu.js", "spindle-data.js", "spindle.js")
+names = ("download.js", "cpu.js", "screen.js", "spindle-data.js", "spindle.js")
 scripts = "".join("<script>\n" + (site / name).read_text(encoding="utf-8") + "\n</script>\n" for name in names)
 html = f"""<!DOCTYPE html>
 <html lang="en">

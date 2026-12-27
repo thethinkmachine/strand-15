@@ -22,7 +22,8 @@ def load(path):
 
 def inputs(args):
     text = Path(args.text_file).read_text() if args.text_file else args.text_input
-    return [int(n, 0) for n in args.input.split()] + [ord(c) for c in text]
+    keys = {" ": 16, "\n": 32} if args.typed else {}  # as a keyboard sends them, docs/screen.md
+    return [int(n, 0) for n in args.input.split()] + [keys.get(c, ord(c)) for c in text]
 
 
 def command_run(args):
@@ -96,6 +97,7 @@ def main(argv=None):
             sub.add_argument("--input", default="", metavar="NUMBERS", help='input words, like "3 1 2"')
             sub.add_argument("--text-input", default="", metavar="TEXT", help="input letters")
             sub.add_argument("--text-file", metavar="FILE", help="input letters from a file")
+            sub.add_argument("--typed", action="store_true", help="the letters as keys, for a program that is typed into")
         return sub
 
     run = command("run", command_run, "run a program", data=True)

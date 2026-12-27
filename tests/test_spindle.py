@@ -63,7 +63,26 @@ def test_desktop_apps():
 def test_desktop_three_engines(cli):
     streams = [boot(cli, e, mode=1, trace=True) for e in range(3)]
     assert streams[0] == streams[1] == streams[2]
-    assert streams[0].endswith("65523 ")
+    assert streams[0].endswith(" 0 ")  # show
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Needs Node")
+def test_picture_in_c(cli, tmp_path, monkeypatch):
+    """screen.h, which the firmware uses, draws what the website's reader draws"""
+    shot = tmp_path / "shot.ppm"
+    monkeypatch.setenv("SHOT", str(shot))
+    # close, Notes, type, move the pointer, the menu, Paint, a dot
+    keys = "x3hello, world{}m x4" + "\x04" * 6 + " " + "\x02" * 9 + " \x01"
+    words = boot(cli, 1, keys, mode=1, trace=True)
+    script = """
+const Screen = require("./site/screen.js"), screen = new Screen();
+for (const n of require("fs").readFileSync(0, "utf8").split(" ")) if (n) screen.number(+n);
+const { w, h, pixels } = screen.picture;
+process.stdout.write(JSON.stringify([w, h, [...pixels].filter((_, i) => i % 4 < 3)]));
+"""
+    seen = subprocess.run(["node", "-e", script], input=words, capture_output=True, text=True, check=True, cwd=ROOT).stdout
+    w, h, pixels = json.loads(seen)
+    assert shot.read_bytes() == f"P6 {w} {h} 255\n".encode() + bytes(pixels)
 
 
 def test_shell_three_engines(cli):

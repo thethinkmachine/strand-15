@@ -68,9 +68,9 @@ Heads walk. Printing a symbol takes 4 moves, and loading a distant word takes th
 | `tour.c` | 25,563 | 5,197,296 | 203 |
 | `universal.c` | 7,435 | 1,592,593 | 214 |
 | `maze3d.asm` | 21,344 | 5,062,523 | 237 |
-| `os.c` | 18,232 | 18,781,759 | 1,030 |
+| `os.c` | 21,010 | 19,411,706 | 924 |
 
-Distance in RAM is what costs most. In `os.c`, loads are 61% of all moves and stores another 15%: its variables are on both sides of a 400-word array, and the RAM head goes back and forth across it. A single call or return is dearer, at about 3,700 moves, because the unit walks to the start of the program and counts, but together they are only 8%.
+Distance in RAM is what costs most. In `os.c`, loads are 60% of all moves and stores another 15%: its variables are on both sides of a 400-word array, and the RAM head goes back and forth across it. A single call or return is dearer, at about 3,700 moves, because the unit walks to the start of the program and counts, but together they are only 8%.
 
 ## How it is tested
 

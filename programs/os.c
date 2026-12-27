@@ -1,7 +1,8 @@
 // A tiny operating system: it reads assembly programs as text, turns each into machine
 // instructions, loads them, runs them, prints what they leave in ACC, and waits for the next.
 // A blank line ends a program.
-//   strand15 run programs/os.c --text --text-file programs/os-example.txt
+// It is typed on the keyboard of docs/screen.md, where Space is 16 and Enter 32.
+//   strand15 run programs/os.c --text --typed --text-file programs/os-example.txt
 //   LDA ADD SUB MUL CMP with #5, X or an address 0 to 15    STA address
 //   JMP CAL BEQ BNE BLT BGE to a label: one letter and a colon    TAX TXA INX DEX SHL SHR RET
 #width 16
@@ -38,7 +39,7 @@ word letters() {                     // three letters as one number
 word digits() { word v = 0; while (src[p] >= '0' && src[p] <= '9') { v = v * 10 + src[p] - '0'; p++; } return v; }
 void operand() {
   if (src[p] == '#') { p++; emitw(digits()); }
-  else if (src[p] == 'X') emitop('x');
+  else if (src[p] == 'X' || src[p] == 'x') emitop('x');
   else { emit('@'); emitw(digits() + mem); }
 }
 void target() { emitw(label[src[p] & 31]); }
@@ -76,12 +77,19 @@ void assemble() {
 }
 void main() {
   word c = 0, last;
+  say("Type a program, then an empty line.\n");
   while (c != EOF) {
     n = 0; last = 0;
     while (1) {
       c = in();
-      if (c == EOF || (c == '\n' && last == '\n')) break;
-      src[n++] = c; last = c;
+      if (c == EOF) break;
+      if (c == 32) c = '\n';
+      if (c == 16) c = ' ';
+      if (c == 127) { if (n) { n--; out(8); } continue; }
+      out(c);
+      if (c == '\n' && last == '\n') break;
+      if (n < 400) src[n++] = c;
+      last = c;
     }
     if (n) {
       pass = 0; assemble();          // first find the labels, then write the instructions

@@ -153,7 +153,7 @@ const comma = n => n.toLocaleString("en");
     running = false;
     try {
       const text = $("input").value;
-      const input = example.letters ? [...text.replace(/ *\/ */g, "\n")].map(c => c.codePointAt(0))
+      const input = example.letters ? [...text.replace(/ *\/ */g, "\n")].map(Screen.typed)
         : text.split(/[\s,]+/).filter(Boolean).map(n => {
           if (!/^(0x[0-9a-f]+|\d+)$/i.test(n)) throw Error(`Input: ${n} is not a whole number`);
           return BigInt(n);
@@ -261,7 +261,7 @@ const comma = n => n.toLocaleString("en");
   }
   bars("blocks", [...blocks].sort((a, b) => b[1] - a[1]));
   // docs/design.md, "What it costs"
-  bars("costs", [["rule110.asm", 71], ["sort.asm", 76], ["primes.asm", 108], ["hanoi.asm", 137], ["tour.c", 203], ["universal.c", 214], ["maze3d.asm", 237], ["os.c", 1030]]);
+  bars("costs", [["rule110.asm", 71], ["sort.asm", 76], ["primes.asm", 108], ["hanoi.asm", 137], ["tour.c", 203], ["universal.c", 214], ["maze3d.asm", 237], ["os.c", 924]]);
 
   const GROUPS = [["Arithmetic and logic", "LDA"], ["The X and Y registers", "TAX"], ["The stack", "PUSH"], ["Jumps and calls", "JMP"],
     ["Input and output", "IN"], ["The endless data tape", "TGET"], ["Programs that write programs", "EMIT"]];

@@ -4,7 +4,7 @@ void editline(){
     word i;
     if(line[0]=='.' && line[1]=='q'){edit=0;return;}
     if(line[0]=='.' && line[1]=='p'){
-        for(i=0;i<editlen;i++)out(textbuf[i]);return;
+        out(15);out(editlen);for(i=0;i<editlen;i++)out(textbuf[i]);return;
     }
     if(line[0]=='.' && line[1]=='d'){
         if(editlen)editlen--;
@@ -127,7 +127,11 @@ void loadapp(word id,word show){
         if(c=='U'){emitop('U');emitop('0');}
         if(c=='p'){emitop('p');emitop('0');}
         if(c=='q'){emitop('q');emitop('0');}
-        if(c=='.'){emitop('N');emitw(127);emitop('.');emitop('0');}
+        if(c=='.'){
+            emitop('N');emitw(127);emitop('p');emitop('0');
+            emitop('I');emitw(15);emitop('.');emitop('0');emitop('I');emitw(1);emitop('.');emitop('0');
+            emitop('q');emitop('0');emitop('.');emitop('0');
+        }
         if(c=='<'){emitop('<');emitop('0');}
         if(c=='>'){emitop('>');emitop('0');}
         if(c=='R'){emitop('R');emitop('0');}

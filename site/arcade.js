@@ -102,7 +102,7 @@ function create(id, tm, scale, seed) {
   const game = games[id], program = assemble(ARCADE[game.file].assembly);
   const [w,h] = id === "sunrift" ? sizes[scale] : game.size;
   const word = program.word(id === "sunrift" ? [36,seed,scale] : []);
-  return {id,tm,game,program,scale,seed,w,h,cpu:tm ? new Machine(word,true) : new FastCPU(word,true),
+  return {id,tm,game,program,word,scale,seed,w,h,cpu:tm ? new Machine(word,true) : new FastCPU(word,true),
     screen:new Screen(),read:0,keys:new Screen.Keyboard(),feed:[],frames:[],shown:0,began:0,
     start:0,movesStart:0,elapsed:0,paused:false,auto:false,over:false,log:"",error:""};
 }
@@ -450,6 +450,7 @@ function thumbnails(){
   }
 }
 $("engine").onchange=()=>select(current.id,$("engine").value);
+$("word").onclick=()=>downloadWord(current.game.file,current.word);
 $("again").onclick=()=>select(current.id,engines[current.id],true);
 $("resolution").onchange=()=>select(current.id,engines[current.id],true,+$("resolution").value);
 $("play").onclick=()=>{

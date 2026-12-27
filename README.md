@@ -31,7 +31,7 @@ pip install .
 
 strand15 run programs/sort.asm --input "9 3 7 1"
 strand15 run programs/maze3d.asm --input "3 3 3 3 1 1 1"      # 1 forward, 2 left, 3 right
-strand15 run programs/os.c --text --text-file programs/os-example.txt
+strand15 run programs/os.c --text --typed --text-file programs/os-example.txt
 ```
 
 `strand15 run` uses the emulator. Add `--machine` to run the Turing machine itself, move by move.

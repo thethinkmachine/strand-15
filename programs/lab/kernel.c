@@ -123,14 +123,17 @@ void ps(){
 void main(){
     say("TINY KERNEL   4 slots   tape mounted\n");help();
     while(1){
-        n=0;
+        n=0;say("$ ");
         while(1){
-            c=in();if(c==EOF||c==10)break;
-            if(n<255 && c!=13)line[n++]=c;
+            c=in();if(c==EOF||c==32)break;                // Enter, and Space is 16: docs/screen.md
+            if(c==16)c=' ';
+            if(c==127 && n){n--;out(8);}
+            if(n<255 && c>=32 && c<127){line[n++]=c;out(c);}
         }
         if(!n && c==EOF)break;
+        out(10);
         if(!n)continue;
-        line[n]=0;say("$ ");for(id=0;id<n;id++)out(line[id]);out(10);
+        line[n]=0;
         if(match(exitCmd))break;
         if(match(helpCmd))help();
         else if(match(psCmd))ps();

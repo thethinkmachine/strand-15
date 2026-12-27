@@ -1,10 +1,4 @@
 // Applications on the second page of the desktop launcher.
-word jumpboard,centerx,centery,zoom,curve,contact,hour,minute,second;
-word notelen,srcfile,binfile,day;
-word editorlen,compiled,accresult,stepsong,trackpos,mel,contactlen;
-word studio[128];
-word track[16];
-word card[96];
 word piececodes[7];
 word menuids[12];
 void chessinit(){
@@ -165,11 +159,13 @@ void appinit(word id){
                 cell=raw[j*256+i]+((raw[j*256+i+1]&15)<<8);
                 if(cell<1250){pixels[cell]=raw[j*256+i+1]>>4;if(cell>=slider)slider=cell+1;}
             }
+            for(i=0;i*10<slider;i++)patch(i);
         }
     }
 }
 void clockread(){
-    out(65530);year=in();month=in();day=in();hour=in();minute=in();second=in();
+    if(!host)return;
+    DEVICE(1008);year=in();month=in();day=in();hour=in();minute=in();second=in();
     if(month<1 || month>12)month=1;
 }
 void pad(word n){if(n<10)glyph('0');digits(n);}
@@ -185,17 +181,18 @@ void otherpanel(word id){
             if(i%20==0)at(wx,wy+10+i/20*8,0);
             glyph(studio[i]);
         }
+        nx=editorlen%20;ny=editorlen/20*8;
         at(wx,wy+50,4);
         if(compiled==2){LABEL("BUILD ERROR");}
         else if(compiled==1){LABEL("ACC ");digits(accresult);}
         else{LABEL("TYPE C SOURCE");}
     }
     if(id==21){
-        at(wx,wy,0);LABEL("ESC   CLOSE WINDOW");
+        at(wx,wy,0);LABEL("X     CLOSE WINDOW");
         at(wx,wy+10,0);LABEL("M     APP MENU");
         at(wx,wy+20,0);LABEL("T     TERMINAL");
         at(wx,wy+30,0);LABEL("1-9   LAUNCH APP");
-        at(wx,wy+40,0);LABEL("DRAG THE TITLE BAR");
+        at(wx,wy+40,0);LABEL("ARROWS SPACE  POINT");
         at(wx,wy+50,4);LABEL("TYPE HELP IN UX");
     }
     if(id==22){
@@ -204,6 +201,7 @@ void otherpanel(word id){
             if(i%20==0)at(wx,wy+12+i/20*8,0);
             glyph(card[i]);
         }
+        nx=contactlen%20;ny=contactlen/20*8;
         at(wx,wy+48,0);if(msg){LABEL("READ ONLY");}else{LABEL("TYPE TO EDIT");}
     }
     if(id==23){
@@ -258,14 +256,14 @@ void otherclick(word id,word x,word y){
         else{contact=(contact+(x<26?9:1))%10;loadcard();}
     }
     if(id==23)clockread();
-    if(id==24 && y>35)out(65528);
+    if(id==24 && y>35)DEVICE(1006);
     if(id==26){
-        if(y<12){for(i=0;i<16;i++){out(65529);out(track[i]);}}
+        if(y<12){for(i=0;i<16;i++){out(1007);out(1);out(track[i]);}}
         else if(x<96 && y<=44){
             j=x/6;i=(44-y)/4;
             track[j]=track[j]==i?0:i;
         }
     }
     if(id==27 && y<24){openapp(y<11?16:7);return;}
-    window(id);out(65523);
+    window(id);frame();
 }

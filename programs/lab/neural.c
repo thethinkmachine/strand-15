@@ -40,7 +40,10 @@ void main() {
     say("Test pairs\n");
     while (1) {
         x=in(); if (x==EOF) break;
-        y=in(); if (y==EOF || x>1 || y>1) break;
+        y=in(); if (y==EOF) break;
+        if (x>='0') x-='0';                              // a key, or a plain number
+        if (y>='0') y-='0';
+        if (x>1 || y>1) break;
         out('0'+x); out('0'+y); say(" -> ");
         out('0'+predict(2,predict(0,x,y),predict(1,x,y))); out(10);
     }

@@ -8,6 +8,10 @@ from cpu.emulator import emulate, readable
 
 PROGRAMS = Path(__file__).parent.parent / "programs"
 BUSY_BEAVER_4 = [4, 1, 1, 2, 1, 0, 2, 1, 0, 1, 0, 0, 3, 1, 1, 0, 1, 0, 4, 1, 1, 4, 0, 1, 1]
+OS = (PROGRAMS / "os-example.txt").read_text()
+# What was typed, with each answer after its program
+OS_PRINTS = "Type a program, then an empty line.\n" + OS.replace("#7\nRET\n\n", "#7\nRET\n\n= 42\n").replace(
+    "LDA 0\nRET\n\n", "LDA 0\nRET\n\n= 5040\n") + "= 5050\n"
 
 EXPECTED = [
     ("sort.asm", [9, 3, 7, 1, 250, 42], False, "1 3 7 9 42 250 "),
@@ -16,7 +20,7 @@ EXPECTED = [
     ("hanoi.asm", [2], False, "1 2 \n1 3 \n2 3 \n"),
     ("universal.c", BUSY_BEAVER_4, True, "steps 107 ones 13\n"),
     ("tour.c", [], True, "2 5 7 7 23 25 32 32 34 62 78 \nfact 40320 fib 144 pow 19683 loc 590 logic 123 post 56565xx"),
-    ("os.c", [ord(c) for c in (PROGRAMS / "os-example.txt").read_text()], True, "= 42\n= 5040\n= 5050\n"),
+    ("os.c", [{" ": 16, "\n": 32}.get(c, ord(c)) for c in OS], True, OS_PRINTS),
 ]
 
 

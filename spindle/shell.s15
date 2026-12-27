@@ -170,8 +170,8 @@ void dispatch(){
     else if(cmd==KEY("shutdown") || cmd==KEY("halt") || cmd==KEY("exit")){
         if(uid && cmd!=KEY("exit"))fail();else{session=0;say("System halted.\n");}
     }else if(cmd==KEY("reboot")){
-        if(uid)fail();else{out(65521);session=0;}
-    }else if(cmd==KEY("clear"))out(12);
+        if(uid)fail();else{DEVICE(1001);session=0;}
+    }else if(cmd==KEY("clear"))text(12);
     else if(cmd==KEY("whoami") || cmd==KEY("id")){num(uid);newline();}
     else if(cmd==KEY("login") || cmd==KEY("su")){
         if(uid || !line[a])fail();
@@ -184,11 +184,12 @@ void dispatch(){
     else if(cmd==KEY("uptime")){num(tick);newline();}
     else if(cmd==KEY("free")){num(64*(15-running));say("Free process words\n");newline();}
     else if(cmd==KEY("chat")){
-        out(65522);i=a;while(line[i])out(line[i++]);out(0);
+        i=a;while(line[i])i++;
+        out(1002);out(i-a);i=a;while(line[i])out(line[i++]);
     }else if(cmd==KEY("inbox")){for(i=0;i<news;i++)put(inbox[i]);newline();}
     else if(cmd==KEY("rebuild") || cmd==KEY("make"))rebuild();
     else if(cmd==KEY("edit"))editor();
-    else if(cmd==KEY("history")){for(i=0;i<oldlen;i++)out(history[i]);}
+    else if(cmd==KEY("history")){out(15);out(oldlen);for(i=0;i<oldlen;i++)out(history[i]);}
     else if(cmd==KEY("source")){script(path(a,0));}
     else if(cmd==KEY("calc") || cmd==KEY("factor") || cmd==KEY("primes"))mathcmd();
     else if(cmd==KEY("cc") || cmd==KEY("as") || cmd==KEY("exec") || cmd==KEY("disasm"))tool();
@@ -256,8 +257,10 @@ void execute(){
             for(i=0;i<count;i++)piped[i]=buf[i];
             stage=1;
         }else{
-            for(i=0;i<count;i++)out(buf[i]);
-            if(count && buf[count-1]!=10)out(10);
+            if(count){
+                out(15);out(count);for(i=0;i<count;i++)out(buf[i]);
+                if(buf[count-1]!=10)text(10);
+            }
             stage=0;
         }
         if(!c || !session || gui || edit)return;
